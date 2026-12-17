@@ -5,7 +5,11 @@ from concurrent.futures import Future
 
 import pyxel
 
-from ..core.draw_utils import draw_centered
+from ..core.draw_utils import draw_centered, draw_panel
+from ..core.audio.audio_catalog import BgmId, SeId
+from ..core.audio.audio_manager import AudioManager
+from ..core.resource_manager import ResourceManager
+from ..core.resources.sprite_catalog import SpriteId
 from ..core.input_manager import InputFrame
 from ..core.scene import Scene
 from ..data.stage_data import STAGES, StageData
@@ -18,11 +22,15 @@ class StageSelectScene(Scene):
     def __init__(
         self,
         score_service: ScoreService,
+        audio: AudioManager,
+        resources: ResourceManager,
         on_start: Callable[[StageData], None],
         on_back: Callable[[], None],
         selected_stage_id: int = 1,
     ) -> None:
         self._score_service = score_service
+        self._audio = audio
+        self._resources = resources
         self._on_start = on_start
         self._on_back = on_back
         # リザルトから戻ると直前のステージにカーソルを戻す。
@@ -39,6 +47,7 @@ class StageSelectScene(Scene):
 
     def on_enter(self) -> None:
         """シーン開始時に一度ランキング取得を予約する。"""
+        self._audio.play_bgm(BgmId.STAGE_SELECT)
         self._request_ranking()
 
     def on_exit(self) -> None:
@@ -49,6 +58,7 @@ class StageSelectScene(Scene):
     def update(self, input_frame: InputFrame) -> None:
         """カーソル移動、決定、非同期通信完了の確認を行う。"""
         if input_frame.back_pressed:
+            self._audio.play_se(SeId.UI_CANCEL)
             self._on_back()
             return
 
@@ -59,6 +69,7 @@ class StageSelectScene(Scene):
             self._selected_index = (self._selected_index + 1) % len(STAGES)
 
         if previous_index != self._selected_index:
+            self._audio.play_se(SeId.UI_MOVE)
             self._request_ranking()
 
         if self._future is not None and self._future.done():
@@ -66,8 +77,12 @@ class StageSelectScene(Scene):
             self._ranking = self._future.result()
             self._future = None
 
-        if input_frame.action_pressed and self._selected.playable:
-            self._on_start(self._selected)
+        if input_frame.action_pressed:
+            if self._selected.playable:
+                self._audio.play_se(SeId.UI_DECIDE)
+                self._on_start(self._selected)
+            else:
+                self._audio.play_se(SeId.UI_CANCEL)
 
     def _request_ranking(self) -> None:
         """選択されたプレイ可能ステージのランキングを取得する。"""
@@ -81,27 +96,32 @@ class StageSelectScene(Scene):
     def draw(self) -> None:
         """ステージカードと記録を仮描画する。"""
         pyxel.cls(1)
-        draw_centered(8, "STAGE SELECT", 7)
+        self._resources.draw_sprite(SpriteId.OFFICE, 0, 0)
+        draw_panel(6, 5, 244, 17)
+        self._resources.center_text(7, "ステージ選択", 10, fallback="STAGE SELECT")
+        draw_panel(20, 82, 216, 42)
 
         for index, stage in enumerate(STAGES):
             x = 8 + index * 80
             selected = index == self._selected_index
-            pyxel.rect(x, 25, 76, 42, 5 if selected else 0)
-            pyxel.rectb(x, 25, 76, 42, 10 if selected else 5)
-            pyxel.text(x + 8, 32, f"STAGE {stage.stage_id}", 7)
-            pyxel.text(x + 6, 44, stage.name, 6 if stage.playable else 13)
-            pyxel.text(x + 6, 56, "READY" if stage.playable else "COMING SOON", 11 if stage.playable else 13)
+            draw_panel(x, 27, 76, 49, 5 if selected else 1)
+            pyxel.rectb(x, 27, 76, 49, 10 if selected else 5)
+            pyxel.text(x + 6, 30, f"STAGE {stage.stage_id}", 7)
+            icons = (SpriteId.STAGE_1, SpriteId.STAGE_2, SpriteId.STAGE_3)
+            self._resources.draw_sprite(icons[index], x + 26, 38)
+            pyxel.text(x + 6, 62, "READY" if stage.playable else "COMING SOON", 11 if stage.playable else 13)
 
         if not self._selected.playable:
-            draw_centered(82, "NOT IMPLEMENTED", 13)
+            draw_centered(93, "NOT IMPLEMENTED", 13)
         elif self._ranking is None:
-            draw_centered(82, "LOADING SCORES...", 6)
+            draw_centered(93, "LOADING SCORES...", 6)
         elif self._ranking.error is not None:
-            draw_centered(82, "SCORE API OFFLINE", 8)
+            draw_centered(93, "SCORE API OFFLINE", 8)
         elif not self._ranking.scores:
-            draw_centered(82, "NO RECORDS YET", 6)
+            draw_centered(93, "NO RECORDS YET", 6)
         else:
             for index, score in enumerate(self._ranking.scores[:4]):
-                draw_centered(77 + 9 * index, f"{index + 1}. {score} DAYS", 7)
+                draw_centered(86 + 8 * index, f"{index + 1}. {score} DAYS", 7)
 
-        draw_centered(126, "LEFT/RIGHT: SELECT   SPACE: PLAY   ESC: BACK", 6)
+        pyxel.rect(0, 130, 256, 14, 1)
+        draw_centered(134, "LEFT/RIGHT: SELECT   SPACE: PLAY   ESC: BACK", 6)

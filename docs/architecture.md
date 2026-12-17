@@ -10,7 +10,7 @@
 
 ```text
 PythonOriginalGame/
-├── assets/                    # 作成予定の game.pyxres、フォント
+├── assets/                    # game.pyxres（画像・BGM・SE）、フォント
 ├── docs/                      # 学習・設計・使用手順
 ├── project/                   # 既存の企画書
 ├── src/pythonoriginalgame/
@@ -19,7 +19,11 @@ PythonOriginalGame/
 │   ├── app.py                 # エントリ、ゲームループ、画面生成
 │   ├── config.py              # 共通パラメータ
 │   ├── core/                  # 入力・シーン・素材・共通描画
-│   ├── scenes/                # タイトル、選択、ゲーム、リザルト
+│   │   ├── audio/            # 音源ID・音符・音声の再生
+│   │   ├── resources/        # スプライト定義
+│   │   ├── effects/          # パーティクル
+│   │   └── settings/         # 設定保存と反映
+│   ├── scenes/                # タイトル、選択、ゲーム、リザルト、設定、ポーズ
 │   ├── data/                  # 変更しない設定・結果データ
 │   ├── gameplay/              # ゲームロジック（Pyxel非依存）
 │   │   ├── game_session.py
@@ -30,6 +34,7 @@ PythonOriginalGame/
 │   │   └── score/
 │   ├── network/               # APIクライアント、通信ワーカー
 │   └── score_api/             # FastAPI、モデル、DB
+├── tools/build_resources.py  # 初期リソースの再生成
 ├── tests/
 ├── pyproject.toml
 └── uv.lock
@@ -47,6 +52,12 @@ flowchart TD
     S[StageSelectScene]
     G[GameScene]
     R[ResultScene]
+    SE[SettingsScene]
+    AU[AudioManager]
+    RE[ResourceManager]
+    SMG[SettingsManager]
+    PM[PauseMenu]
+    EF[EffectManager]
     GS[GameSession]
     F[FlightController]
     O[ObstacleManager]
@@ -60,7 +71,12 @@ flowchart TD
     P -->|update / draw| A
     A --> I
     A --> SM
-    SM --> T & S & G & R
+    SM --> T & S & G & R & SE
+    A --> AU & RE & SMG
+    SE --> SMG
+    SMG --> AU
+    G --> PM & EF
+    R --> EF
     G --> GS
     GS --> F & O & TM & ST & SC
     S --> NS
@@ -84,7 +100,14 @@ flowchart TD
 | InputFrame | 1フレームの入力情報 | キー操作の実行 |
 | Scene | ライフサイクル共通定義 | 具体的な画面 |
 | SceneManager | 現在・次のシーン | ゲーム進行 |
-| ResourceManager | pyxresの読み込み | 素材作成 |
+| ResourceManager | pyxres、フォント、ID指定で描画 | 素材作成 |
+| AudioManager | 音源の再生・停止、音量と優先度 | シーンの意思決定 |
+| SettingsManager | 設定・更新・反映・保存の窓口 | UI描画 |
+| SettingsRepository | 設定JSONの読み書き | 表示・音量の操作 |
+| DisplayManager | フルスクリーン切り替え | 内部解像度とゲーム座標 |
+| SettingsScene | 設定画面 | 設定の保存方法 |
+| PauseMenu | 停止中の入力・メニュー | GameSessionの進行 |
+| EffectManager | 見た目の粒子の寿命、描画 | ゲーム判定 |
 | TitleScene | タイトル表示と開始操作 | ステージの内容 |
 | StageSelectScene | 選択、記録表示 | 飛行制御 |
 | GameScene | 入力伝達、ワールド→スクリーン変換、描画 | ゲームの判定 |
@@ -105,10 +128,16 @@ flowchart TD
 ```mermaid
 stateDiagram-v2
     [*] --> Title
-    Title --> StageSelect: Space
+    Title --> StageSelect: START
+    Title --> Settings: SETTINGS
+    Settings --> Title: Back / Esc
     StageSelect --> Title: Esc
     StageSelect --> Game: Space / playable
-    Game --> StageSelect: Esc (中断、未登録)
+    Game --> Pause: Esc
+    Pause --> Game: Resume / Esc
+    Pause --> PauseSettings: SETTINGS
+    PauseSettings --> Pause: Back / Esc
+    Pause --> StageSelect: STAGE SELECT (中断、未登録)
     Game --> Result: CLEAR / GAME OVER
     Result --> StageSelect: Space
     Result --> Title: Esc
@@ -116,18 +145,20 @@ stateDiagram-v2
 
 SceneManager は `request()` を受けても即時に切り替えない。現在の `update()` が完了してから `on_exit()` →次の `on_enter()` を呼ぶ。そのフレームの入力を遷移先へ使い回さないため、決定キーが即座に発射キーとして処理されない。
 
+タイトルからの設定はSceneManagerで遷移する。ポーズから設定を開く場合はGameSceneがそのまま保持され、内部メニューだけを切り替える。ポーズ中はGameSessionとエフェクトの更新を停止し、BGMは継続する。
+
 GameSession は別の状態（READY / FLYING / FINISHED）を管理する。READYのSpaceで発射し、FLYING中に判定処理を行い、FINISHEDで変更不可能な GameResult を生成する。
 
 ## 1フレームの更新順序
 
 1. App が InputManager.capture() を呼ぶ。
-2. GameScene が GameSession.update() へ入力情報と固定フレーム時間を渡す。
+2. 通常時のみ GameScene が GameSession.update() へ入力情報と固定フレーム時間を渡す。
 3. READY なら発射のみ。FLYING なら、前回描画と同じ半径で入力判定する。
 4. 成功なら現在障害物を破壊し、飛行速度にブーストを付与する。
 5. 減速、距離更新を行う。
 6. 障害物を通過した場合は失敗とし、次の障害物に接近すると新規判定円を準備する。
 7. ゴール到達 → 速度不足の順で終了条件を確認する。
-8. SceneManager が遷移を反映する。次の draw で現在の画面を表示する。
+8. GameScene が更新前後の状態変化に基づき、音・エフェクトを一度だけ再生する。SceneManager が遷移を反映する。次の draw で現在の画面を表示する。
 
 ## 飛行・入力判定の仮仕様
 
@@ -157,6 +188,14 @@ GameSession は別の状態（READY / FLYING / FINISHED）を管理する。READ
 | POST | /api/scores | JSON {stage_id:int, score:int} | 201 {success:bool, message:str} |
 | GET | /api/scores | stage_id:int, limit:int=10 | 200 {success:bool, stage_id:int, scores:list[int]} |
 
-不正な値・欠落はFastAPI標準の422応答。登録がない場合のGETは `scores: []`。ランキングの上位4件を仮画面に表示しているが、取得は標準10件。スコア重複時も個別プレイとして保存する。
+不正な値・欠落はFastAPI標準の422応答。登録がない場合のGETは `scores: []`。ランキングの上位4件を画面に表示しているが、取得は標準10件。スコア重複時も個別プレイとして保存する。
 
-**設計の対象外**: 認証・不正対策・ネットワーク公開・永続的なオフラインスコア同期・最終素材・長押し/連打の完成実装・ステージ2/3の制作。
+**設計の対象外**: 認証・不正対策・ネットワーク公開・永続的なオフラインスコア同期・最終的な素材/音量/難易度調整・長押し/連打の完成実装・ステージ2/3の制作。
+
+
+## リソース・設定・演出の詳細
+
+- [音声](audio_reference.md)
+- [画像](resource_reference.md)
+- [設定](settings_reference.md)
+- [演出](effect_reference.md)

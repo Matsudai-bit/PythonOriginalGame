@@ -32,7 +32,7 @@ Pyxelの画面左上が (0, 0)、右がX正、下がY正。座標は論理ピク
 | 関数 | 使用目的 |
 |---|---|
 | `pyxel.cls(color)` | 背景のクリア（毎フレーム） |
-| `pyxel.rect(x, y, w, h, col)` | 仮オブジェクト、HUD、背景 |
+| `pyxel.rect(x, y, w, h, col)` | HUD、背景、パーティクル |
 | `pyxel.rectb(x, y, w, h, col)` | 枠線 |
 | `pyxel.line(x1, y1, x2, y2, col)` | 背景グリッド |
 | `pyxel.circb(x, y, r, col)` | タイミング入力の円（輪郭） |
@@ -40,7 +40,7 @@ Pyxelの画面左上が (0, 0)、右がX正、下がY正。座標は論理ピク
 | `pyxel.load(filename)` | Pyxel Editor で作ったリソースの読み込み |
 | `pyxel.blt(x, y, img, u, v, w, h, colkey)` | 画像バンク内の矩形を画面に転送 |
 
-colorはRGB値ではなく、Pyxelのカラーパレットの番号。仮描画で使用する基本色の番号は場面ごとに書き、速度などゲームに影響する数値とは分けている。
+colorはRGB値ではなく、Pyxelのカラーパレットの番号。描画で使用する基本色の番号は場面ごとに書き、速度などゲームに影響する数値とは分けている。
 
 ### 座標変換と背景スクロール
 
@@ -50,14 +50,19 @@ screen_x = PLAYER_SCREEN_X + obstacle_distance - flight_distance
 
 障害物距離と飛行距離はワールド空間の値であり、画面のピクセルそのものではない。この基盤では1距離単位を1pxとして画面へ写している。プレイヤーの画面上のX座標を固定し、相対位置を変えると、飛んでいるように見える。
 
-背景のグリッドは `offset = int(distance * scroll_scale) % grid_spacing` でループ。% は余りを求める演算子。背景の移動を小さくすると視差効果を表現できる。
+背景の画像は `start = -(int(offset) % width)` で描画開始位置を求め、横に繰り返す。% は余りを求める演算子。背景の移動を小さくすると視差効果を表現できる。
 
-### 素材完成後に追加する機能
+### 素材・音声・画面制御の機能
 
-- `pyxel.bltm`：Pyxel Editor のタイルマップを表示する（第10回）。仮背景を置き換える。
-- `pyxel.frame_count`：アニメーションのコマ番号や、見た目だけの点滅などに使用できる。
-- `pyxel.play` / `pyxel.playm`：効果音と音楽を再生する（本基盤では未使用）。
-- `pyxel.text(..., font=...)`：日本語表示に使うフォントを指定する。BDF フォントを用意し、実際に対象文字を含むか確認する。現段階は英語仮表示 / 納期スプライトで対応。
+- `pyxel.bltm`：Pyxel Editor のタイルマップを表示する（第10回）。本作では未使用。
+- `pyxel.frame_count`：アニメーションのコマ番号や、見た目だけの点滅などに使用できる。本作ではポーズ中に止めるため独自のフレーム変数を使用。
+- `pyxel.play`：音源再生。AudioManager内でSoundの列をチャンネル単位に再生する。playmはMusic全体の直接再生APIだが、本作ではSEとの分離のためplayを使用。
+- `pyxel.text(..., font=...)`：日本語表示に使うフォントを指定する。BDF フォントを用意し、実際に対象文字を含むか確認する。同梱BDFをResourceManagerで読み込み、日本語ラベルを表示する。
+
+- `pyxel.fullscreen`：フルスクリーン切替。倍率は `pyxel.init(display_scale=...)` で次回起動時に反映。
+- `pyxel.channels[ch].gain`：音量をチャンネル単位で設定する。
+
+詳細：[画像の取り扱い](resource_reference.md) / [サウンドの取り扱い](audio_reference.md) / [設定画面](settings_reference.md)。
 
 ## 4. Python固有の書き方
 
