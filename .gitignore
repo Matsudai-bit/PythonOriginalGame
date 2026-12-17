@@ -8,3 +8,10 @@ wheels/
 
 # Virtual environments
 .venv
+
+# Test and runtime data
+.pytest_cache/
+.ruff_cache/
+runtime_data/
+*.db-wal
+*.db-shm

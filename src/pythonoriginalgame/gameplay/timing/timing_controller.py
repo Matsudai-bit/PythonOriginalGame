@@ -1,0 +1,57 @@
+"""障害物への接近に応じて判定円と入力受付を制御する。"""
+
+from ...config import TimingParameters
+from ...core.input_manager import InputFrame
+from ...data.obstacle_data import InputPattern
+from .timing_pattern import TimingPattern, TimingResult, create_pattern
+
+
+class TimingController:
+    """障害物1個につき1回の入力判定を扱う。"""
+
+    def __init__(self, parameters: TimingParameters) -> None:
+        self._parameters = parameters
+        self._pattern: TimingPattern | None = None
+        self._radius = parameters.max_radius
+
+    @property
+    def active(self) -> bool:
+        """True: 入力受付中。False: 次の障害物を待つ。"""
+        return self._pattern is not None
+
+    @property
+    def radius(self) -> float:
+        """現在の判定円の半径を返す。"""
+        return self._radius
+
+    @property
+    def parameters(self) -> TimingParameters:
+        """描画などから判定パラメータを参照する。"""
+        return self._parameters
+
+    def begin(self, pattern: InputPattern) -> None:
+        """新しい障害物に対する判定を開始する。"""
+        self._pattern = create_pattern(pattern)
+
+    def update_radius(self, remaining_distance: float) -> None:
+        """障害物への残り距離から円の半径を線形補間する。"""
+        # 近づくほど比率が 1 から 0 に近づき、円が小さくなる。
+        ratio = max(0.0, min(1.0, remaining_distance / self._parameters.approach_distance))
+        self._radius = self._parameters.min_radius + (
+            self._parameters.max_radius - self._parameters.min_radius
+        ) * ratio
+
+    def evaluate(self, input_frame: InputFrame, remaining_distance: float) -> TimingResult:
+        """入力受付を進め、通過時には入力なしでも失敗にする。"""
+        if self._pattern is None:
+            return TimingResult.PENDING
+        self.update_radius(remaining_distance)
+
+        if remaining_distance <= 0:
+            result = TimingResult.FAILURE
+        else:
+            result = self._pattern.evaluate(input_frame, self._radius, self._parameters)
+
+        if result is not TimingResult.PENDING:
+            self._pattern = None  # 1個の障害物に2度成功することを防ぐ。
+        return result
