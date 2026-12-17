@@ -1,31 +1,53 @@
-"""タイトル画面。"""
+"""タイトル画面。ゲーム開始・設定・終了を選択する。"""
 
 from collections.abc import Callable
 
 import pyxel
 
-from ..core.draw_utils import draw_centered
+from ..core.audio.audio_catalog import BgmId, SeId
+from ..core.audio.audio_manager import AudioManager
+from ..core.draw_utils import draw_button, draw_centered, draw_panel
 from ..core.input_manager import InputFrame
+from ..core.resource_manager import ResourceManager
+from ..core.resources.sprite_catalog import SpriteId
 from ..core.scene import Scene
 
 
 class TitleScene(Scene):
-    """ゲーム名を表示し、Space押下でステージ選択を開始する。"""
+    """タイトルメニュー。"""
 
-    def __init__(self, on_start: Callable[[], None]) -> None:
-        self._on_start = on_start  # App が提供する遷移命令
+    def __init__(self, on_start: Callable[[], None], on_settings: Callable[[], None],
+                 audio: AudioManager, resources: ResourceManager) -> None:
+        self._actions = (on_start, on_settings, pyxel.quit)
+        self._audio = audio
+        self._resources = resources
+        self._cursor = 0
+
+    def on_enter(self) -> None:
+        """タイトルBGMを再生する。"""
+        self._audio.play_bgm(BgmId.TITLE)
 
     def update(self, input_frame: InputFrame) -> None:
-        """Spaceを押した瞬間のみ次の画面を予約する。"""
+        """上下キーで選択しSpaceで決定する。"""
+        move = int(input_frame.down_pressed) - int(input_frame.up_pressed)
+        if move:
+            self._cursor = (self._cursor + move) % len(self._actions)
+            self._audio.play_se(SeId.UI_MOVE)
         if input_frame.action_pressed:
-            self._on_start()
+            self._audio.play_se(SeId.UI_DECIDE)
+            self._actions[self._cursor]()
 
     def draw(self) -> None:
-        """仮のタイトル・操作説明を描画する。"""
+        """オフィス背景、ロゴ、タイトルメニューを描画する。"""
         pyxel.cls(1)
-        pyxel.rect(18, 32, 220, 50, 5)
-        pyxel.rectb(18, 32, 220, 50, 12)
-        draw_centered(42, "NOKI EXTENDER", 7)
-        draw_centered(61, "SEND YOUR DEADLINE FLYING!", 10)
-        draw_centered(96, "SPACE: START", 7)
-        draw_centered(114, "Q: QUIT", 6)
+        self._resources.draw_sprite(SpriteId.OFFICE, 0, 0)
+        draw_panel(44, 9, 168, 47)
+        self._resources.draw_sprite(SpriteId.LOGO, 57, 13)
+        self._resources.center_text(40, "納期を吹き飛ばせ！", 10, fallback="SEND DEADLINE FLYING!")
+        for index, label in enumerate(("START", "SETTINGS", "EXIT")):
+            draw_button(self._resources, 78, 64 + index * 19, label, self._cursor == index)
+        self._resources.draw_sprite(SpriteId.DEADLINE, 32, 69)
+        self._resources.draw_sprite(SpriteId.KEY_ARROW, 49, 126)
+        self._resources.draw_sprite(SpriteId.KEY_SPACE, 164, 126)
+        pyxel.text(68, 129, "SELECT", 7)
+        pyxel.text(197, 129, "OK", 7)

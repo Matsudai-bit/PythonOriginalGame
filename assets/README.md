@@ -1,17 +1,15 @@
-# Pyxel アセット制作
+# リソースフォルダ
 
-初期状態では素材不要。Pyxel の図形・ASCII文字で仮表示する。
-
-リポジトリのルートで起動する。
+- `game.pyxres`: オリジナルの画像25領域・BGM8曲・SE14種を収録。実際にゲーム起動時に読み込む。
+- `fonts/`: 任意の日本語BDFフォントを追加する場所。
 
 ```powershell
 uv run --locked pyxel edit assets/game.pyxres
 ```
 
-Image Bank 0 の（u=0、v=0）から32×16ピクセルの領域に、納期のスプライトを制作して保存する。背景色0は透過色。画面に「納期」の文字が表示されるよう、ドット絵で制作する。
+編集して保存したらゲームを再起動する。画像バンク・音番号は次の資料で確認できる。
 
-ファイルが存在すると、GameScene がこのスプライトを表示する。ResourceManager は App 起動時に1度だけファイルをロードするので、変更したらゲームを再起動する。
+- [画像の読み込み・スプライト一覧](../docs/resource_reference.md)
+- [音声の再生・Sound/Music一覧](../docs/audio_reference.md)
 
-配置を変更した場合は `game_scene.py` の PLAYER_* 定数を合わせて変更する。画像バンク・タイルマップ・サウンド・ミュージックの設計は第9回・第10回の授業資料に沿って追加する。
-
-日本語BDFフォントを用いたUIは今後の任意拡張（fonts/）。配布可能なフォントのライセンスを確認すること。
+`uv run --locked python tools/build_resources.py` で初期素材を再生成できるが、**Editorで編集した画像や音源もすべて上書きする**。バックアップを作成してから実行する。変更したgame.pyxresもGit管理する。

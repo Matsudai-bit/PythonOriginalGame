@@ -7,6 +7,7 @@
 3. 円の色が緑になる瞬間にSpaceを押し、障害物4個を破壊してStage 1をクリアする。
 4. F3で障害物までの距離と現在の半径を確認する。
 5. APIを起動し、Swagger UIでPOST/GETを試す。次にゲームを1回終了し、リザルトの記録が保存されるか確認する。
+6. タイトルのSETTINGSとプレイ中のEsc→SETTINGSから設定画面を確認する。倍率変更後の再起動、音量調整、ポーズ中に距離が進まないことを確認する。
 
 ## 2. 仮パラメータ
 
@@ -68,11 +69,13 @@ StageData(
 
 ## 5. 描画・演出
 
-- `GameScene._draw_player()` を中心に納期の画像を追加する。
-- Backgroundは `_draw_background()` に分離している。タイルマップでの描画へ差し替える。
-- 成功時のパーティクルや効果音を追加するときは `last_timing_result` を毎フレーム成功判定として扱わない（この値は次の受付開始まで保持する）。成功イベントを1フレームだけ通知する仕組みを追加し、再生を1回にする。
-- HUDの位置・色・表示文言は `scenes/` と `core/draw_utils.py` を調整する。
-- スコア通信中も画面を操作できる。
+- 現在は `assets/game.pyxres` の納期・障害物・背景などを ResourceManager 経由で描画する。
+- `GameScene._draw_player()` で飛行差分・残像・上下動を調整する。
+- `GameScene._draw_background()` で雲・遠景・近景それぞれのスクロール速度を変更する。
+- `GameScene.update()` は更新前後の状態を比較して、効果音・粒子を1回だけ再生する。last_timing_resultの値だけで毎フレーム再生しない。
+- `EffectManager` のEFFECTSで粒子の色、寿命などを変更する。
+- HUDの位置・色・表示文言は scenes/ と core/draw_utils.py を調整する。
+- 素材編集の詳細：[画像](resource_reference.md)、[音声](audio_reference.md)、[演出](effect_reference.md)、[設定](settings_reference.md)。
 
 ## 6. APIを確認する
 
@@ -110,7 +113,7 @@ GET /api/scores を stage_id=1、limit=10 で実行する。期待結果（記�
 
 ## 7. 課題制作での注意点
 
-- `assets/game.pyxres` はこれから Pyxel Editor で制作するため、初期コミットには含めていない。
+- `assets/game.pyxres` は実装済み。Editorで編集した素材は生成スクリプトで上書きされるため、再生成時はバックアップする。
 - `uv add` で依存関係を増やしたときは pyproject.toml と uv.lock をセットでコミットする。
 - 起動は `uv run --locked pythonoriginalgame`。各モジュールを直接起動しない。
 - `POST /api/scores` は公開インターネット上で使う想定ではない。端末内の 127.0.0.1 に限定する。
@@ -122,5 +125,6 @@ GET /api/scores を stage_id=1、limit=10 で実行する。期待結果（記�
 - GameSession の全成功クリア、無入力ゲームオーバー、誤入力、二重判定防止、ステージ未実装・配置エラーを検証。
 - FastAPI Pydantic検証、SQLite永続化、ステージ別ランキング、オフライン時の通信結果をテスト。
 - 実際のUvicornとHTTPクライアントでローカル通信をテスト。
-- Pyxelの実ライブラリで4シーンのヘッドレス描画検証。
-- Windows上での実ウィンドウ、人間によるタイミングの操作感・最終アセットの確認は未実施。
+- Pyxelの実ライブラリでタイトル、ステージ選択、ゲーム、ポーズ、設定、結果（クリア・オーバー）のヘッドレス描画検証。
+- 設定JSONの検証・永続化・ポーズ中の距離停止、音源バンクの有効性、音量・優先度を確認。
+- Windows上での実ウィンドウ、人間によるタイミングの操作感・音の聴感、フルスクリーンの実機確認は未実施。

@@ -15,6 +15,8 @@ class InputFrame:
     back_pressed: bool = False
     quit_pressed: bool = False
     debug_pressed: bool = False
+    up_pressed: bool = False
+    down_pressed: bool = False
 
 
 class InputManager:
@@ -33,9 +35,11 @@ class InputManager:
             action_pressed=pyxel.btnp(pyxel.KEY_SPACE),
             action_held=pyxel.btn(pyxel.KEY_SPACE),
             action_released=pyxel.btnr(pyxel.KEY_SPACE),
-            left_pressed=pyxel.btnp(pyxel.KEY_LEFT),
-            right_pressed=pyxel.btnp(pyxel.KEY_RIGHT),
+            left_pressed=pyxel.btnp(pyxel.KEY_LEFT) or pyxel.btnp(pyxel.KEY_A),
+            right_pressed=pyxel.btnp(pyxel.KEY_RIGHT) or pyxel.btnp(pyxel.KEY_D),
             back_pressed=pyxel.btnp(pyxel.KEY_ESCAPE),
             quit_pressed=pyxel.btnp(pyxel.KEY_Q),
             debug_pressed=pyxel.btnp(pyxel.KEY_F3),
+            up_pressed=pyxel.btnp(pyxel.KEY_UP) or pyxel.btnp(pyxel.KEY_W),
+            down_pressed=pyxel.btnp(pyxel.KEY_DOWN) or pyxel.btnp(pyxel.KEY_S),
         )
