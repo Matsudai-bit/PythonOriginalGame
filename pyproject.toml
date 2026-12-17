@@ -1,7 +1,7 @@
 [project]
 name = "pythonoriginalgame"
 version = "0.1.0"
-description = "Add your description here"
+description = "NokiExtender - タイミングアクション"
 readme = "README.md"
 authors = [
     { name = "松下大暉", email = "85777234+Matsudai-bit@users.noreply.github.com" }
@@ -9,10 +9,18 @@ authors = [
 requires-python = ">=3.14"
 dependencies = [
     "pyxel>=3.0.8",
+    "fastapi>=0.115,<1",
+    "pydantic>=2,<3",
+    "uvicorn>=0.34,<1",
 ]
 
 [project.scripts]
 pythonoriginalgame = "pythonoriginalgame:main"
+
+[dependency-groups]
+dev = [
+    "httpx2>=2.18.1",
+]
 
 [build-system]
 requires = ["uv_build>=0.13.6,<0.14.0"]
