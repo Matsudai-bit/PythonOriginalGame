@@ -26,10 +26,15 @@ class FlightController:
         """True: 終了速度未満。False: 飛行可能。"""
         return self._speed < self._parameters.minimum_speed
 
-    def launch(self) -> None:
-        """飛行距離をリセットし、指定の初速で発射する。"""
-        self._distance = 0.0
-        self._speed = self._parameters.initial_speed
+    @property
+    def parameters(self) -> FlightParameters:
+        """現在の飛行設定を返す。描画のゲージ計算と共有する。"""
+        return self._parameters
+
+    def launch(self, distance: float = 0.0, speed: float | None = None) -> None:
+        """通常は0地点から発射。エディタの単体テスト時は開始地点と初速を指定する。"""
+        self._distance = distance
+        self._speed = self._parameters.initial_speed if speed is None else speed
 
     def update(self, delta_time: float) -> None:
         """減速しながら、経過時間に応じて飛行距離を更新する。"""
@@ -40,9 +45,9 @@ class FlightController:
         self._speed = max(0.0, self._speed - self._parameters.deceleration * delta_time)
         self._distance += self._speed * delta_time
 
-    def boost(self) -> None:
-        """障害物破壊により加速する。最大速度を超えない。"""
+    def boost(self, amount: float | None = None) -> None:
+        """個別の加速量を適用する。Noneなら共通値。最大速度は超えない。"""
         self._speed = min(
             self._parameters.maximum_speed,
-            self._speed + self._parameters.boost_speed,
+            self._speed + (self._parameters.boost_speed if amount is None else amount),
         )

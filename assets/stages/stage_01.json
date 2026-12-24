@@ -1,0 +1,74 @@
+{
+  "version": 1,
+  "stage_id": 1,
+  "name": "Development",
+  "goal_distance": 720,
+  "playable": true,
+  "bgm": "STAGE_01",
+  "flight": {
+    "initial_speed": 100.0,
+    "deceleration": 24.0,
+    "minimum_speed": 8.0,
+    "maximum_speed": 180.0,
+    "boost_speed": 70.0,
+    "distance_per_day": 20.0
+  },
+  "gimmicks": [
+    {
+      "id": "gimmick_001",
+      "type": "SUPERVISOR_REVIEW",
+      "distance": 130,
+      "input_pattern": "SINGLE_PRESS",
+      "boost_speed": 70.0,
+      "timing": {
+        "approach_distance": 100.0,
+        "min_radius": 5.0,
+        "max_radius": 35.0,
+        "target_radius": 13.0,
+        "tolerance": 3.5
+      }
+    },
+    {
+      "id": "gimmick_002",
+      "type": "REGULAR_MEETING",
+      "distance": 270,
+      "input_pattern": "SINGLE_PRESS",
+      "boost_speed": 70.0,
+      "timing": {
+        "approach_distance": 100.0,
+        "min_radius": 5.0,
+        "max_radius": 35.0,
+        "target_radius": 13.0,
+        "tolerance": 3.5
+      }
+    },
+    {
+      "id": "gimmick_003",
+      "type": "SPECIFICATION",
+      "distance": 420,
+      "input_pattern": "SINGLE_PRESS",
+      "boost_speed": 70.0,
+      "timing": {
+        "approach_distance": 100.0,
+        "min_radius": 5.0,
+        "max_radius": 35.0,
+        "target_radius": 13.0,
+        "tolerance": 3.5
+      }
+    },
+    {
+      "id": "gimmick_004",
+      "type": "FEEDBACK",
+      "distance": 570,
+      "input_pattern": "SINGLE_PRESS",
+      "boost_speed": 70.0,
+      "timing": {
+        "approach_distance": 100.0,
+        "min_radius": 5.0,
+        "max_radius": 35.0,
+        "target_radius": 13.0,
+        "tolerance": 3.5
+      }
+    }
+  ]
+}

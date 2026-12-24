@@ -17,6 +17,24 @@ class InputFrame:
     debug_pressed: bool = False
     up_pressed: bool = False
     down_pressed: bool = False
+    # エディタ用。ゲーム側の既存InputFrame生成はそのまま動く。
+    mouse_x: int = 0
+    mouse_y: int = 0
+    mouse_pressed: bool = False
+    mouse_held: bool = False
+    mouse_released: bool = False
+    mouse_wheel: int = 0
+    ctrl: bool = False
+    shift: bool = False
+    text: str = ""
+    enter_pressed: bool = False
+    backspace_pressed: bool = False
+    delete_pressed: bool = False
+    editor_save: bool = False
+    editor_undo: bool = False
+    editor_redo: bool = False
+    editor_duplicate: bool = False
+    editor_test: bool = False
 
 
 class InputManager:
@@ -42,4 +60,21 @@ class InputManager:
             debug_pressed=pyxel.btnp(pyxel.KEY_F3),
             up_pressed=pyxel.btnp(pyxel.KEY_UP) or pyxel.btnp(pyxel.KEY_W),
             down_pressed=pyxel.btnp(pyxel.KEY_DOWN) or pyxel.btnp(pyxel.KEY_S),
+            mouse_x=pyxel.mouse_x,
+            mouse_y=pyxel.mouse_y,
+            mouse_pressed=pyxel.btnp(pyxel.MOUSE_BUTTON_LEFT),
+            mouse_held=pyxel.btn(pyxel.MOUSE_BUTTON_LEFT),
+            mouse_released=pyxel.btnr(pyxel.MOUSE_BUTTON_LEFT),
+            mouse_wheel=pyxel.mouse_wheel,
+            ctrl=pyxel.btn(pyxel.KEY_CTRL),
+            shift=pyxel.btn(pyxel.KEY_SHIFT),
+            text=pyxel.input_text,
+            enter_pressed=pyxel.btnp(pyxel.KEY_RETURN),
+            backspace_pressed=pyxel.btnp(pyxel.KEY_BACKSPACE, 20, 3),
+            delete_pressed=pyxel.btnp(pyxel.KEY_DELETE),
+            editor_save=pyxel.btn(pyxel.KEY_CTRL) and pyxel.btnp(pyxel.KEY_S),
+            editor_undo=pyxel.btn(pyxel.KEY_CTRL) and pyxel.btnp(pyxel.KEY_Z),
+            editor_redo=pyxel.btn(pyxel.KEY_CTRL) and pyxel.btnp(pyxel.KEY_Y),
+            editor_duplicate=pyxel.btn(pyxel.KEY_CTRL) and pyxel.btnp(pyxel.KEY_D),
+            editor_test=pyxel.btnp(pyxel.KEY_F5),
         )

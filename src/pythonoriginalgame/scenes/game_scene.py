@@ -5,7 +5,7 @@ import math
 
 import pyxel
 
-from ..config import DELTA_TIME, FLIGHT, FLIGHT_SCREEN_Y, PLAYER_SCREEN_X, SCREEN_WIDTH
+from ..config import DELTA_TIME, FLIGHT_SCREEN_Y, PLAYER_SCREEN_X, SCREEN_WIDTH
 from ..core.audio.audio_catalog import STAGE_BGM, BgmId, SeId
 from ..core.audio.audio_manager import AudioManager
 from ..core.draw_utils import draw_centered, draw_gauge, draw_panel
@@ -45,8 +45,10 @@ class GameScene(Scene):
         self, stage: StageData, resources: ResourceManager, audio: AudioManager,
         settings: SettingsManager, on_result: Callable[[GameResult], None],
         on_back: Callable[[], None],
+        *, test_session: GameSession | None = None,
     ) -> None:
-        self._session = GameSession(stage)
+        self._session = test_session or GameSession(stage)
+        self._test_mode = test_session is not None
         self._resources = resources
         self._audio = audio
         self._settings = settings
@@ -62,14 +64,16 @@ class GameScene(Scene):
 
     def on_enter(self) -> None:
         """ステージごとのBGMを再生する。"""
-        self._audio.play_bgm(STAGE_BGM.get(self._session.stage.data.stage_id, BgmId.STAGE_01))
+        stage = self._session.stage.data
+        bgm = BgmId[stage.bgm] if stage.bgm else STAGE_BGM.get(stage.stage_id, BgmId.STAGE_01)
+        self._audio.play_bgm(bgm)
 
     def _open_pause(self) -> None:
         """ゲームセッションを破棄せずポーズメニューを作成する。"""
         self._audio.play_se(SeId.UI_CANCEL)
         self._pause = PauseMenu(
             self._audio, self._resources, self._resume,
-            self._open_settings, self._on_back,
+            self._open_settings, self._on_back, exit_label="EDITOR" if self._test_mode else "STAGE SELECT",
         )
 
     def _resume(self) -> None:
@@ -169,7 +173,7 @@ class GameScene(Scene):
         self._resources.draw_tiled(SpriteId.DISTANT_CITY, distance * 0.45, 77)
         self._resources.draw_tiled(SpriteId.NEAR_CITY, distance * 0.85, 90)
         # スピードに応じて速度線の本数を増やす。座標は描画時の決定的な値。
-        speed_ratio = self._session.flight.speed / FLIGHT.maximum_speed
+        speed_ratio = self._session.flight.speed / self._session.flight.parameters.maximum_speed
         if self._session.state is GameState.FLYING:
             for index in range(int(12 * speed_ratio)):
                 x = (index * 37 - self._animation_frame * 6) % SCREEN_WIDTH
@@ -225,7 +229,7 @@ class GameScene(Scene):
         pyxel.rect(0, 0, SCREEN_WIDTH, 30, 1)
         pyxel.line(0, 30, SCREEN_WIDTH - 1, 30, 5)
         pyxel.text(5, 4, f"SPEED {session.flight.speed:5.1f}", 7)
-        draw_gauge(5, 12, 83, 7, session.flight.speed / FLIGHT.maximum_speed, 10)
+        draw_gauge(5, 12, 83, 7, session.flight.speed / session.flight.parameters.maximum_speed, 10)
         pyxel.text(95, 4, f"DAYS +{session.score:02}", 10)
         pyxel.text(182, 4, f"BREAK {session.obstacles.destroyed_count}", 7)
         pyxel.text(95, 13, f"DIST {int(session.flight.distance)} / {int(session.stage.data.goal_distance)}", 6)
@@ -241,7 +245,7 @@ class GameScene(Scene):
             draw_panel(88, 109, 95, 18)
             draw_centered(115, text, color)
         pyxel.rect(0, 132, SCREEN_WIDTH, 12, 1)
-        draw_centered(135, "SPACE: ACTION   F3: DEBUG   ESC: PAUSE", 7)
+        draw_centered(135, "TEST - SPACE: ACTION   ESC: PAUSE" if self._test_mode else "SPACE: ACTION   F3: DEBUG   ESC: PAUSE", 7)
 
     def _draw_debug(self) -> None:
         """F3で検証用データを表示する。"""

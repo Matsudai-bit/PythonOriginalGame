@@ -1,11 +1,15 @@
 """Pyxelなしでゲームロジックを検証する。"""
 
 import unittest
+from pathlib import Path
 
 from pythonoriginalgame.config import DELTA_TIME, FLIGHT, TIMING
 from pythonoriginalgame.core.input_manager import InputFrame
 from pythonoriginalgame.data.obstacle_data import InputPattern, ObstacleData, ObstacleType
-from pythonoriginalgame.data.stage_data import STAGES, StageData
+from pythonoriginalgame.data.stage_data import StageData
+from pythonoriginalgame.data.stage_repository import StageRepository
+
+STAGES = StageRepository(Path(__file__).parent / "fixtures/stages").game_stages()
 from pythonoriginalgame.gameplay.flight.flight_controller import FlightController
 from pythonoriginalgame.gameplay.game_session import GameSession, GameState
 from pythonoriginalgame.gameplay.obstacle.obstacle import ObstacleState

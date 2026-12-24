@@ -15,6 +15,7 @@ import pyxel
 from pythonoriginalgame.app import App
 from pythonoriginalgame.core.input_manager import InputFrame
 from pythonoriginalgame.core.settings.settings_repository import SettingsRepository
+from pythonoriginalgame.data.stage_repository import StageRepository
 from pythonoriginalgame.core.audio.audio_catalog import BGM_DEFINITIONS, SE_DEFINITIONS
 from pythonoriginalgame.core.resources.sprite_catalog import SPRITES
 from pythonoriginalgame.network.score_service import ScoreFetchResult, ScoreSubmitResult
@@ -30,7 +31,8 @@ def completed(value):
 def main() -> None:
     """実際の描画APIでタイトル→選択→プレイ→リザルト→タイトルを描画する。"""
     temporary = TemporaryDirectory()
-    app = App(SettingsRepository(Path(temporary.name) / 'settings.json'))
+    app = App(SettingsRepository(Path(temporary.name) / 'settings.json'),
+              StageRepository(Path(__file__).parent / 'fixtures/stages', Path(temporary.name) / 'draft'))
     original_init = pyxel.init
 
     def init_headless(*args, **kwargs):

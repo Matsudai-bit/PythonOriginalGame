@@ -2,7 +2,7 @@
 
 from enum import Enum, auto
 
-from ..config import FLIGHT, TIMING, FlightParameters, TimingParameters
+from ..config import TIMING, FlightParameters, TimingParameters
 from ..core.input_manager import InputFrame
 from ..data.game_result import GameResult
 from ..data.stage_data import StageData
@@ -28,14 +28,26 @@ class GameSession:
     def __init__(
         self,
         stage_data: StageData,
-        flight_parameters: FlightParameters = FLIGHT,
+        flight_parameters: FlightParameters | None = None,
         timing_parameters: TimingParameters = TIMING,
+        *, start_distance: float = 0.0, start_speed: float | None = None,
     ) -> None:
-        self._stage = StageManager(stage_data, timing_parameters)
-        self._flight = FlightController(flight_parameters)
+        flight = flight_parameters or stage_data.flight
+        self._stage = StageManager(stage_data, timing_parameters, flight)
+        self._flight = FlightController(flight)
+        self._default_timing = timing_parameters
+        # 単体テストは選択ギミック直前から開始する。通常プレイは0。
+        if not 0 <= start_distance < stage_data.goal_distance:
+            raise ValueError("Invalid start distance")
+        if start_speed is not None and not flight.minimum_speed <= start_speed <= flight.maximum_speed:
+            raise ValueError("Invalid start speed")
+        if any(obstacle.distance <= start_distance for obstacle in stage_data.obstacles):
+            raise ValueError("Start distance must precede test obstacles")
+        self._start_distance = start_distance
+        self._start_speed = start_speed
         self._obstacles = ObstacleManager(stage_data.obstacles)
         self._timing = TimingController(timing_parameters)
-        self._score = ScoreManager(flight_parameters.distance_per_day)
+        self._score = ScoreManager(flight.distance_per_day)
         self._state = GameState.READY
         self._result: GameResult | None = None
         self._last_timing_result = TimingResult.PENDING
@@ -86,8 +98,10 @@ class GameSession:
             return  # 終了結果を何度も更新しない。
         if self._state is GameState.READY:
             if input_frame.action_pressed:
-                self._flight.launch()
+                self._flight.launch(self._start_distance, self._start_speed)
                 self._state = GameState.FLYING
+                if self._start_distance > 0:
+                    self._advance_obstacles()
             return  # 発射の Space をタイミング入力として扱わない。
 
         # 前回の draw に表示された半径と同じ値で判定してから移動する。
@@ -116,7 +130,7 @@ class GameSession:
         self._obstacles.resolve_current(success)
         self._last_timing_result = result
         if success:
-            self._flight.boost()
+            self._flight.boost(obstacle.data.boost_speed)
 
     def _advance_obstacles(self) -> None:
         """移動後の距離を使って通過判定と次の入力受付開始を行う。"""
@@ -130,9 +144,12 @@ class GameSession:
                 self._last_timing_result = TimingResult.FAILURE
                 continue
 
-            if remaining <= self._timing.parameters.approach_distance:
+            # 次のギミック固有の受付距離を使う（前の受付設定を流用しない）。
+            current = self._obstacles.current.data
+            parameters = current.timing or self._default_timing
+            if remaining <= parameters.approach_distance:
                 if not self._timing.active:
-                    self._timing.begin(self._obstacles.current.data.input_pattern)
+                    self._timing.begin(current.input_pattern, parameters)
                     self._last_timing_result = TimingResult.PENDING
                 self._timing.update_radius(remaining)
             break

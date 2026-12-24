@@ -29,8 +29,12 @@ class TimingController:
         """描画などから判定パラメータを参照する。"""
         return self._parameters
 
-    def begin(self, pattern: InputPattern) -> None:
-        """新しい障害物に対する判定を開始する。"""
+    def begin(self, pattern: InputPattern, parameters: TimingParameters | None = None) -> None:
+        """新しい障害物の入力方式と判定設定を適用する。"""
+        if parameters is not None:
+            self._parameters = parameters
+
+        self._radius = self._parameters.max_radius
         self._pattern = create_pattern(pattern)
 
     def update_radius(self, remaining_distance: float) -> None:
