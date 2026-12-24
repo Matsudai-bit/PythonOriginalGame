@@ -16,6 +16,8 @@ import pyxel
 from pythonoriginalgame.app import App
 from pythonoriginalgame.core.input_manager import InputFrame
 from pythonoriginalgame.core.settings.settings_repository import SettingsRepository
+from pythonoriginalgame.data.obstacle_data import InputPattern
+from pythonoriginalgame.editor.test_play import AutoInputDriver
 from pythonoriginalgame.data.stage_repository import StageRepository
 from pythonoriginalgame.network.score_service import ScoreFetchResult
 from pythonoriginalgame.scenes.stage_editor_scene import StageEditorScene
@@ -26,6 +28,8 @@ def main() -> None:
     with TemporaryDirectory() as directory:
         root = Path(directory)
         shutil.copytree(Path(__file__).parent / "fixtures/stages", root / "public")
+        # Stage 2だけ最新版の入力練習用データを一時ディレクトリへ複製。
+        shutil.copy(Path(__file__).resolve().parents[1] / "assets/stages/stage_02.json", root / "public/stage_02.json")
         repo = StageRepository(root / "public", root / "draft")
         app = App(SettingsRepository(root / "settings.json"), repo)
         original_init = pyxel.init
@@ -81,6 +85,38 @@ def main() -> None:
             frame(InputFrame(enter_pressed=True))
             assert doc.selected[0].boost_speed == 80
             save_image("editor_gimmick")
+
+            # GUIで入力方式を変更。HOLD・RAPIDの切替とUndoを確認する。
+            click(428, 81)
+            assert doc.selected[0].input_pattern is InputPattern.HOLD
+            click(477, 81)
+            assert doc.selected[0].input_pattern is InputPattern.RAPID_PRESS
+            click(382, 81)
+            assert doc.selected[0].input_pattern is InputPattern.SINGLE_PRESS
+
+            # タイムライン拡大後、つまみを掴んだ位置を維持してドラッグ。
+            click(201, 175)
+            left, width, _ = editor._scroll_thumb()
+            grab = int(left + width / 3)
+            initial = editor._offset
+            frame(InputFrame(mouse_x=grab, mouse_y=268, mouse_pressed=True, mouse_held=True))
+            assert abs(editor._offset - initial) < 0.01
+            frame(InputFrame(mouse_x=grab + 25, mouse_y=268, mouse_held=True))
+            frame(InputFrame(mouse_x=grab + 25, mouse_y=268, mouse_released=True))
+            assert editor._offset > initial
+            # 中ボタンドラッグで左へ戻す。
+            old_offset = editor._offset
+            frame(InputFrame(mouse_x=150, mouse_y=205, middle_pressed=True, middle_held=True))
+            frame(InputFrame(mouse_x=190, mouse_y=205, middle_held=True))
+            frame(InputFrame(mouse_x=190, mouse_y=205, middle_released=True))
+            assert editor._offset < old_offset
+            # 黄色のプレイヘッドを目盛上でドラッグする。
+            frame(InputFrame(mouse_x=100, mouse_y=186, mouse_pressed=True, mouse_held=True))
+            cursor = editor._cursor
+            frame(InputFrame(mouse_x=150, mouse_y=186, mouse_held=True))
+            frame(InputFrame(mouse_x=150, mouse_y=186, mouse_released=True))
+            assert editor._cursor > cursor
+            click(231, 175)  # FITに戻す。
 
             # 一覧の作業下書きだけを保存。公開版は旧データ。
             click(100, 13)
@@ -157,6 +193,26 @@ def main() -> None:
             assert len(repo.game_stages()[0].obstacles) == 5
             assert not doc.dirty
             assert editor._document is doc
+
+            # 未公開Stage 2の3種類の判定と、飛行演出の描画を実Pyxelで通す。
+            click(50, 67)
+            assert editor.document.stage.stage_id == 2
+            click(287, 13)
+            game = app._scene_manager._current
+            frame(InputFrame(action_pressed=True))
+            driver = AutoInputDriver()
+            seen = set()
+            for _ in range(1800):
+                if app._scene_manager._current is editor:
+                    break
+                pattern = game._session.timing.input_pattern
+                if pattern is not None and pattern not in seen:
+                    save_image("flight_" + pattern.name.lower())
+                    seen.add(pattern)
+                frame(driver.capture(game._session))
+            else:
+                raise AssertionError("Mixed pattern full test did not return")
+            assert seen == set(InputPattern) and "Test CLEAR" in editor._status
 
             # Newは別ID。未保存状態でBackすると確認が表示される。
             click(24, 13)

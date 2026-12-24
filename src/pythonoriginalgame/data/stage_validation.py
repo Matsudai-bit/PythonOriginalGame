@@ -3,7 +3,7 @@
 from dataclasses import dataclass
 import math
 
-from ..config import TIMING, FlightParameters, TimingParameters
+from ..config import MAX_HOLD_SECONDS, MAX_RAPID_COUNT, MIN_HOLD_SECONDS, TIMING, FlightParameters, TimingParameters
 from .obstacle_data import InputPattern
 from .stage_data import StageData
 from .stage_json import MAX_GIMMICKS, MAX_STAGE_ID, STAGE_BGMS
@@ -72,7 +72,12 @@ def validate_stage(stage: StageData, timing: TimingParameters = TIMING,
               f"{label}: invalid tolerance", identifier)
         boost = params.boost_speed if obstacle.boost_speed is None else obstacle.boost_speed
         check(bounded(boost, 0, MAX_SPEED), f"{label}: boost 0..2000", identifier)
-        check(obstacle.input_pattern is InputPattern.SINGLE_PRESS, f"{label}: input pattern not implemented", identifier)
+        check(isinstance(obstacle.input_pattern, InputPattern), f"{label}: invalid input pattern", identifier)
+        check(bounded(obstacle.hold_seconds, MIN_HOLD_SECONDS, MAX_HOLD_SECONDS),
+              f"{label}: hold seconds 0.05..10", identifier)
+        check(type(obstacle.rapid_count) is int and 1 <= obstacle.rapid_count <= MAX_RAPID_COUNT,
+              f"{label}: press count 1..120 (integer)", identifier)
+        check(bounded(obstacle.miss_penalty, 0, MAX_SPEED), f"{label}: miss loss 0..2000", identifier)
         last_distance = obstacle.distance
 
     return tuple(errors)

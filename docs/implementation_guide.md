@@ -46,19 +46,20 @@ STAGE EDITORのNEW / COPY、または既存のStage 2・3テンプレートか�
 
 詳しくは[操作マニュアル](stage_editor_reference.md)、[JSON仕様](stage_json_reference.md)を参照。
 
-## 4. 長押し・連打の追加
+## 4. 長押し・連打の判定
 
-追加対象: `gameplay/timing/timing_pattern.py`。
+実装先は `gameplay/timing/timing_pattern.py`。C#のインターフェースとStrategyパターンに近い構造。
 
-1. TimingPattern を継承し、HoldPattern または RapidPressPattern を作成する。
-2. `evaluate(input_frame, radius, parameters)` の実装を用意する。
-3. 1障害物ごとにPatternのインスタンスが生成されるので、押し続けたフレーム数や連打回数はインスタンス変数に保持する。
-4. 判定中は TimingResult.PENDING、成功時は SUCCESS、失敗時は FAILURE を返す。通過時はコントローラー側で失敗と判定する。
-5. `create_pattern()` に InputPattern.HOLD / RAPID_PRESS の生成分岐を追加する。
-6. stage_validation.pyで対応する入力形式を許可し、Inspectorに選択機能を追加する。JSONのinput_patternへ指定する。未実装の入力形式は検証でエラーになる（単押しにすり替えない）。
-7. GameScene._draw_timing() を拡張し、入力パターン種別、長押し/連打の進行度を表示する。必要に応じて読み取り専用のプロパティを TimingController に追加する。
+1. `TimingPattern` を共通の抽象クラスとして定義。
+2. 単押し・長押し・連打は各クラスの `evaluate(input_frame, radius, parameters, delta_time)` を実装する。
+3. `TimingController.begin()` がギミックごとに新規の判定器を生成する。保持時間や連打回数が次の障害物に残らない。
+4. `PENDING`（継続）、`SUCCESS`（成功）、`FAILURE`（失敗）を返す。障害物の通過時はコントローラーが失敗にする。
+5. `GameSession._resolve_timing()` で設定値に応じた加速または減速を一度だけ確定する。
+6. 読み取り専用の `TimingProgress` からUIへ保持秒数・連打回数を渡す。
 
-長押しでは `action_pressed / action_held / action_released`、連打では `action_pressed` を利用する。受付開始直後の押し始め条件、必要回数、離すタイミング、許容フレーム数などの詳細仕様は企画書で未決定のため実装していない。
+Pyxelの `btnp` は押した瞬間、`btn` は押している間、`btnr` は離した瞬間。InputManagerでこれらをまとめるので、判定クラスはPyxelなしでテストできる。連打は `btnp` 相当だけを数え、長押しは `delta_time` の加算で保持秒数を求める。どちらも受付開始後の新しい押下が必要。
+
+Stage 2の未公開サンプルとONE TESTを使って、必要保持秒数・押下回数・受付距離を調整してほしい。受付区間は重複できず、速すぎる飛行・短い受付区間・長すぎる保持時間はクリアを困難にする。SIMULATEは成功を狙う単純な自動入力であり、人間の難易度を保証しない。
 
 ## 5. 描画・演出
 
@@ -112,7 +113,9 @@ GET /api/scores を stage_id=1、limit=10 で実行する。期待結果（記�
 - `POST /api/scores` は公開インターネット上で使う想定ではない。端末内の 127.0.0.1 に限定する。
 - サーバー未起動や通信エラーの場合はゲーム内で保存失敗が表示される。自動再送・ローカルの未送信履歴は現時点では実装していない。
 
-## 8. 動作検証の結果
+## 8. 旧版の動作検証の結果と今回の確認方法
+
+以下はGUIエディタ追加までの実績。今回追加した入力方式・演出・ドラッグは作業環境の切断により未実行。READMEのテストコマンドを実行し、ヘッドレス描画・実機表示を確認してからマージすること。
 
 - Python 3.14.11 / Pyxel 3.0.8 の実環境で uv sync --locked。
 - GameSession の全成功クリア、無入力ゲームオーバー、誤入力、二重判定防止、ステージ未実装・配置エラーを検証。

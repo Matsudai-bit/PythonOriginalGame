@@ -3,11 +3,11 @@
 from dataclasses import dataclass
 from enum import Enum, auto
 
-from ..config import TimingParameters
+from ..config import DEFAULT_HOLD_SECONDS, DEFAULT_MISS_PENALTY, DEFAULT_RAPID_COUNT, TimingParameters
 
 
 class InputPattern(Enum):
-    """タイミング入力の種類。HOLD / RAPID_PRESS は今後実装する。"""
+    """タイミング入力の種類。3種類を専用の判定器で扱う。"""
 
     SINGLE_PRESS = auto()
     HOLD = auto()
@@ -34,3 +34,6 @@ class ObstacleData:
     timing: TimingParameters | None = None
     boost_speed: float | None = None
     gimmick_id: str = ""  # 編集時の選択・Undo用。表示順とは独立。
+    hold_seconds: float = DEFAULT_HOLD_SECONDS  # 最低保持秒数
+    rapid_count: int = DEFAULT_RAPID_COUNT  # 必要押下回数
+    miss_penalty: float = DEFAULT_MISS_PENALTY  # 失敗時の速度減少

@@ -51,3 +51,16 @@ class FlightController:
             self._parameters.maximum_speed,
             self._speed + (self._parameters.boost_speed if amount is None else amount),
         )
+
+    def penalize(self, amount: float) -> None:
+        """失敗時の速度減少量を一度だけ引く。速度は0未満にしない。"""
+        self._speed = max(0.0, self._speed - max(0.0, amount))
+
+    @property
+    def health_ratio(self) -> float:
+        """終了速度を0、最大速度を1として体力ゲージの割合を返す。"""
+        minimum = self._parameters.minimum_speed
+        width = self._parameters.maximum_speed - minimum
+        if width <= 0:
+            return 0.0
+        return max(0.0, min(1.0, (self._speed - minimum) / width))

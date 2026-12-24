@@ -27,6 +27,10 @@ def draw_button(resources: ResourceManager, x: int, y: int, label: str, selected
     """通常/選択状態のボタン素材を描画し、ラベルを重ねる。"""
     resources.draw_sprite(SpriteId.BUTTON_SELECTED if selected else SpriteId.BUTTON, x, y)
     pyxel.text(x + (100 - len(label) * CHAR_WIDTH) // 2, y + 5, label, 10 if selected else 7)
+    if selected:
+        # 選択中だけ光点を動かし、現在フォーカスしている操作を分かりやすくする。
+        offset = (pyxel.frame_count // 3) % 3
+        pyxel.tri(x + 5 + offset, y + 4, x + 5 + offset, y + 10, x + 10 + offset, y + 7, 10)
 
 
 def draw_gauge(x: int, y: int, width: int, height: int, ratio: float, color: int) -> None:

@@ -4,7 +4,7 @@ from dataclasses import asdict
 import math
 from typing import Any
 
-from ..config import FLIGHT, TIMING, FlightParameters, TimingParameters
+from ..config import DEFAULT_HOLD_SECONDS, DEFAULT_MISS_PENALTY, DEFAULT_RAPID_COUNT, FLIGHT, TIMING, FlightParameters, TimingParameters
 from .obstacle_data import InputPattern, ObstacleData, ObstacleType
 from .stage_data import StageData
 
@@ -95,9 +95,16 @@ def stage_from_json(value: Any) -> StageData:
             raise ValueError(f"Unknown gimmick or input pattern: {exc}") from exc
 
         timing = _parameters(TimingParameters, item.get("timing", {}), TIMING, identifier)
-        obstacles.append(ObstacleData(kind, _number(item.get("distance"), "distance"), pattern,
-                                      timing, _number(item.get("boost_speed", flight.boost_speed), "boost_speed"),
-                                      identifier))
+        # 追加フィールドがない旧JSONも同じversion 1のまま読み込む。
+        rapid_count = item.get("rapid_count", DEFAULT_RAPID_COUNT)
+        if type(rapid_count) is not int or abs(rapid_count) > MAX_ABSOLUTE_NUMBER:
+            raise ValueError("rapid_count: expected integer within +/-1000000")
+        obstacles.append(ObstacleData(
+            kind, _number(item.get("distance"), "distance"), pattern,
+            timing, _number(item.get("boost_speed", flight.boost_speed), "boost_speed"), identifier,
+            _number(item.get("hold_seconds", DEFAULT_HOLD_SECONDS), "hold_seconds"),
+            rapid_count, _number(item.get("miss_penalty", DEFAULT_MISS_PENALTY), "miss_penalty"),
+        ))
 
     return StageData(stage_id, name, goal, tuple(sorted(obstacles, key=lambda o: o.distance)),
                      playable, flight, bgm)
@@ -120,6 +127,9 @@ def stage_to_json(stage: StageData) -> dict:
                 "distance": obstacle.distance,
                 "input_pattern": obstacle.input_pattern.name,
                 "boost_speed": stage.flight.boost_speed if obstacle.boost_speed is None else obstacle.boost_speed,
+                "hold_seconds": obstacle.hold_seconds,
+                "rapid_count": obstacle.rapid_count,
+                "miss_penalty": obstacle.miss_penalty,
                 "timing": asdict(obstacle.timing or TIMING),
             }
             for index, obstacle in enumerate(sorted(stage.obstacles, key=lambda o: o.distance))

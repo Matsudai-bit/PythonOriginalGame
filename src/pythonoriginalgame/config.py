@@ -10,6 +10,14 @@ SCREEN_HEIGHT = 144
 FPS = 60
 DELTA_TIME = 1.0 / FPS
 
+# --- ギミック個別設定（旧JSONにも適用） ---
+DEFAULT_HOLD_SECONDS = 0.2
+DEFAULT_RAPID_COUNT = 4
+DEFAULT_MISS_PENALTY = 20.0
+MIN_HOLD_SECONDS = 0.05
+MAX_HOLD_SECONDS = 10.0
+MAX_RAPID_COUNT = 120
+
 # --- 描画・カメラ ---
 PLAYER_SCREEN_X = 45
 FLIGHT_SCREEN_Y = 80
@@ -39,7 +47,7 @@ class FlightParameters:
 
 @dataclass(frozen=True)
 class TimingParameters:
-    """単押しの判定設定。円の半径と障害物までの距離を定義する。"""
+    """単押し・長押しの判定設定。円の半径と障害物までの距離を定義する。"""
 
     approach_distance: float = 100.0
     min_radius: float = 5.0

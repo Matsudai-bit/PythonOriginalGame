@@ -23,6 +23,9 @@ from .scenes.stage_editor_scene import StageEditorScene
 from .scenes.title_scene import TitleScene
 
 
+REVEAL_FRAMES = 12  # 画面遷移時の短いワイプ演出
+
+
 class App:
     """共有するAudio・Resource・Settingsを生成し、ソフトウェアの各画面へ渡す。"""
 
@@ -38,6 +41,7 @@ class App:
         self._score_service = ScoreService(ScoreApiClient())
         self._stage_repository = stage_repository or StageRepository()
         self._editor_active = False
+        self._reveal = 0
 
     def run(self) -> None:
         """Pyxelを1回初期化し、設定とリソースを反映してゲームループを開始する。"""
@@ -61,11 +65,20 @@ class App:
         if input_frame.quit_pressed and not self._editor_active:
             pyxel.quit()
             return
+        before = self._scene_manager.revision
         self._scene_manager.update(input_frame)
+        self._reveal = REVEAL_FRAMES if self._scene_manager.revision != before else max(0, self._reveal - 1)
 
     def draw(self) -> None:
         """現在のシーンを描画する。"""
         self._scene_manager.draw()
+        if self._reveal:
+            # 実際の論理解像度を使うので、512x288のエディタへ移動しても崩れない。
+            # 入力やゲームの時間には影響させない、左右の短いワイプ。
+            width = int(pyxel.width * 0.14 * self._reveal / REVEAL_FRAMES)
+            if width > 0:
+                pyxel.rect(0, 0, width, pyxel.height, 1)
+                pyxel.rect(pyxel.width - width, 0, width, pyxel.height, 1)
 
     def _create_title(self) -> TitleScene:
         """タイトルからステージ選択・設定へアクセスできる。"""

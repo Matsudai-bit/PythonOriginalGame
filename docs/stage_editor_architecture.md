@@ -102,7 +102,7 @@ distance = offset + (mouse_x - plot_x) / plot_width * span
 - 複数ドラッグ: 移動開始時の全選択位置に同じdeltaを加える。
 - `pyxel.clip(x, y, w, h)`：タイムライン・簡易プレビューの外に描画しない。処理後は `pyxel.clip()` で解除する。
 
-判定開始位置はdistance - approach_distance。緑の成功区間では、円の補間式を逆算して距離を求める。
+判定開始位置はdistance - approach_distance。TAP/HOLDの緑の成功区間では、円の補間式を逆算して距離を求める。RAPIDは受付全体が緑になる。
 
 ```text
 ratio = (radius - min_radius) / (max_radius - min_radius)
@@ -124,6 +124,8 @@ document.apply(new_stage)
 変更前のStageDataを履歴に保持する。ギミックの選択は配列のインデックスではなくIDで管理するため、距離や種類の変更・ソート後も選択が維持される。Undo時は履歴から前状態を取得、Redo時は取り消した状態を復元する。
 
 ドラッグ中は毎フレーム履歴を作らず、開始時の状態を保持する。解放時に差があれば1回の変更として確定する。
+
+ドラッグ中はマーカー移動・スクロールバー・プレイヘッド・中ボタンの表示移動を別々の状態として扱う。スクロールバーは押下位置とつまみ左端の差を保持し、描画と操作で同じつまみ計算を使う。
 
 ## 4. 本編とテストのデータ連携
 

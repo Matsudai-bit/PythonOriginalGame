@@ -89,7 +89,9 @@ class ResultScene(Scene):
             y = min(43, 20 + self._animation_frame ** 2 * 0.025)
             self._resources.draw_sprite(SpriteId.DEADLINE, 202, y, scale=0.8, rotate=12)
         draw_panel(24, 69, 208, 54)
-        draw_centered(28, f"DEADLINE EXTENDED: +{self._result.score} DAYS", 10)
+        # 確定したスコアは変更せず、表示値だけを段階的に増やす。
+        displayed_score = int(self._result.score * min(1, self._animation_frame / 24))
+        draw_centered(28, f"DEADLINE EXTENDED: +{displayed_score} DAYS", 10)
         draw_centered(42, f"DISTANCE {self._result.distance:.1f}", 7)
         draw_centered(54, f"OBSTACLES BROKEN: {self._result.destroyed_count}", 7)
 

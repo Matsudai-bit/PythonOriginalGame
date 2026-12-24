@@ -6,7 +6,7 @@ import math
 
 import pyxel
 
-from ..config import SCREEN_HEIGHT, SCREEN_WIDTH, TIMING
+from ..config import MAX_HOLD_SECONDS, MAX_RAPID_COUNT, MIN_HOLD_SECONDS, SCREEN_HEIGHT, SCREEN_WIDTH, TIMING
 from ..core.audio.audio_catalog import BgmId
 from ..core.audio.audio_manager import AudioManager
 from ..core.input_manager import InputFrame
@@ -14,7 +14,7 @@ from ..core.resource_manager import ResourceManager
 from ..core.resources.sprite_catalog import SpriteId
 from ..core.scene import Scene
 from ..data.game_result import GameResult
-from ..data.obstacle_data import ObstacleType
+from ..data.obstacle_data import InputPattern, ObstacleType
 from ..data.stage_data import StageData
 from ..data.stage_json import STAGE_BGMS
 from ..data.stage_repository import StageEntry, StageRepository
@@ -30,7 +30,8 @@ PREVIEW = Rect(110, 27, 240, 124)
 TIMELINE = Rect(6, 155, 344, 119)
 INSPECTOR = Rect(354, 27, 152, 247)
 PLOT = Rect(65, 185, 280, 76)
-SCROLLBAR = Rect(244, 265, 101, 6)
+SCROLLBAR = Rect(238, 263, 107, 10)
+PATTERN_LABELS = {InputPattern.SINGLE_PRESS: "TAP", InputPattern.HOLD: "HOLD", InputPattern.RAPID_PRESS: "RAPID"}
 LANE_HEIGHT = 18
 KINDS = tuple(ObstacleType)
 KIND_COLORS = (12, 11, 9, 14)
@@ -86,6 +87,9 @@ class StageEditorScene(Scene):
         self._drag_x: int | None = None
         self._drag_distance = 0.0
         self._scroll_drag = False
+        self._scroll_grab = 0.0
+        self._cursor_drag = False
+        self._pan_drag: tuple[int, float] | None = None
         self._palette_drag: ObstacleType | None = None
         self._issue_index = 0
         self._mouse = (0, 0)
@@ -118,6 +122,8 @@ class StageEditorScene(Scene):
             self._document.end_drag()
         self._drag_x = None
         self._scroll_drag = False
+        self._cursor_drag = False
+        self._pan_drag = None
         self._palette_drag = None
         pyxel.mouse(False)
         pyxel.resize(SCREEN_WIDTH, SCREEN_HEIGHT)
@@ -369,6 +375,18 @@ class StageEditorScene(Scene):
             current = self._document.selected[0].obstacle_type
             self._document.edit_selected(obstacle_type=KINDS[(KINDS.index(current) + 1) % len(KINDS)])
 
+    def _set_pattern(self, pattern: InputPattern) -> None:
+        """選択中のギミック全てに入力方式を適用する。"""
+        if self._document:
+            self._document.edit_selected(input_pattern=pattern)
+
+    def _set_rapid_count(self, value: float) -> None:
+        """連打回数は整数だけを受け付ける。"""
+        if not float(value).is_integer():
+            raise ValueError("Press count must be an integer")
+        if self._document:
+            self._document.edit_selected(rapid_count=int(value))
+
     def _change_test_speed(self, speed: float | None) -> None:
         """テスト時だけ使う初速を保持する（正式JSONには含めない）。"""
         self._test_speed = speed
@@ -408,6 +426,14 @@ class StageEditorScene(Scene):
                          lambda v: doc.edit_selected(distance=v)))
         rows.append(("Boost", item.boost_speed if item.boost_speed is not None else stage.flight.boost_speed,
                      5, 0, MAX_SPEED, lambda v: doc.edit_selected(boost_speed=v)))
+        rows.append(("Miss loss", item.miss_penalty, 5, 0, MAX_SPEED,
+                     lambda v: doc.edit_selected(miss_penalty=v)))
+        if item.input_pattern is InputPattern.RAPID_PRESS:
+            rows.append(("Approach", timing.approach_distance, 5, 1, MAX_DISTANCE,
+                         lambda v: doc.edit_timing("approach_distance", v)))
+            rows.append(("Press count", item.rapid_count, 1, 1, MAX_RAPID_COUNT, self._set_rapid_count))
+            return rows
+
         fields = (
             ("Approach", "approach_distance", timing.approach_distance, 5, 1, MAX_DISTANCE),
             ("Min radius", "min_radius", timing.min_radius, 1, 1, MAX_RADIUS),
@@ -417,6 +443,9 @@ class StageEditorScene(Scene):
         )
         for label, key, value, step, lower, upper in fields:
             rows.append((label, value, step, lower, upper, lambda v, k=key: doc.edit_timing(k, v)))
+        if item.input_pattern is InputPattern.HOLD:
+            rows.append(("Hold sec", item.hold_seconds, 0.05, MIN_HOLD_SECONDS, MAX_HOLD_SECONDS,
+                         lambda v: doc.edit_selected(hold_seconds=v)))
         return rows
 
     def _cycle_preset(self) -> None:
@@ -446,14 +475,24 @@ class StageEditorScene(Scene):
         else:
             self._stage_tab = True
 
+    def _scroll_thumb(self) -> tuple[float, float, float]:
+        """描画と操作共通のつまみ左端・幅・全距離を返す。"""
+        goal = max(10.0, min(MAX_DISTANCE, self._document.stage.goal_distance)) if self._document else 10.0
+        width = min(SCROLLBAR.w, max(12, SCROLLBAR.w * self._span / goal))
+        left = SCROLLBAR.x + (SCROLLBAR.w - width) * self._offset / max(1, goal - self._span)
+        return left, width, goal
+
     def _scroll_to_mouse(self, mouse_x: int) -> None:
-        """スクロールバーの操作位置を距離表示範囲に変換する。"""
-        if not self._document:
-            return
-        goal = max(10.0, min(MAX_DISTANCE, self._document.stage.goal_distance))
-        thumb = max(5, SCROLLBAR.w * self._span / goal)
-        ratio = (mouse_x - SCROLLBAR.x - thumb / 2) / max(1, SCROLLBAR.w - thumb)
+        """クリックしたつまみ内の相対位置を維持して横スクロールする。"""
+        _, width, goal = self._scroll_thumb()
+        ratio = (mouse_x - SCROLLBAR.x - self._scroll_grab) / max(1, SCROLLBAR.w - width)
         self._offset = max(0, min(1, ratio)) * max(0, goal - self._span)
+
+    def _move_cursor(self, mouse_x: int) -> None:
+        """黄色いプレイヘッドをマウス位置へスナップさせる。"""
+        if self._document:
+            self._cursor = max(1, min(self._document.stage.goal_distance - 1,
+                                      self._snap_distance(self._distance(mouse_x))))
 
     def _set_tab(self, stage: bool) -> None:
         """Inspectorでステージ設定またはギミック設定を表示する。"""
@@ -517,15 +556,18 @@ class StageEditorScene(Scene):
             item = doc.selected[0]
             buttons.extend([
                 Button(Rect(422, 60, 79, 13), item.obstacle_type.value, self._cycle_type),
-                Button(Rect(358, 211, 68, 14), tuple(PRESETS)[self._preset_index], self._cycle_preset),
-                Button(Rect(430, 211, 70, 14), "APPLY PRESET", lambda: doc.apply_preset(tuple(PRESETS)[self._preset_index]), accent=True),
-                Button(Rect(358, 230, 68, 14), "DUPLICATE", doc.duplicate),
-                Button(Rect(430, 230, 70, 14), "DELETE", doc.delete),
+                Button(Rect(358, 229, 68, 14), tuple(PRESETS)[self._preset_index], self._cycle_preset),
+                Button(Rect(430, 229, 70, 14), "APPLY PRESET", lambda: doc.apply_preset(tuple(PRESETS)[self._preset_index]), accent=True),
+                Button(Rect(358, 246, 68, 14), "DUPLICATE", doc.duplicate),
+                Button(Rect(430, 246, 70, 14), "DELETE", doc.delete),
             ])
+            for index, (pattern, label) in enumerate(PATTERN_LABELS.items()):
+                buttons.append(Button(Rect(359 + index * 48, 75, 46, 13), label,
+                                      lambda p=pattern: self._set_pattern(p), active=item.input_pattern is pattern))
         errors = doc.issues()
         buttons.append(Button(Rect(299, 169, 47, 13), f"{len(errors)} ERR" if errors else "VALID", self._focus_issue, active=bool(errors)))
         for index, (label, value, step, low, high, setter) in enumerate(self._field_rows()):
-            buttons.extend(self._number_buttons(359, 93 + index * 17, label, value, step, low, high, setter))
+            buttons.extend(self._number_buttons(359, 93 + index * (17 if self._stage_tab else 15), label, value, step, low, high, setter))
         return buttons
 
     def _click_plot(self, frame: InputFrame) -> None:
@@ -535,7 +577,8 @@ class StageEditorScene(Scene):
             return
         lane = (frame.mouse_y - PLOT.y - 4) // LANE_HEIGHT
         if not 0 <= lane < len(KINDS):
-            self._cursor = max(1, min(doc.stage.goal_distance - 1, self._snap_distance(self._distance(frame.mouse_x))))
+            self._move_cursor(frame.mouse_x)
+            self._cursor_drag = True
             return
         self._kind = KINDS[lane]
         candidates = [o for o in doc.stage.obstacles if o.obstacle_type is self._kind
@@ -543,7 +586,8 @@ class StageEditorScene(Scene):
         if not candidates:
             if not frame.shift:
                 doc.selection.clear()
-            self._cursor = max(1, min(doc.stage.goal_distance - 1, self._snap_distance(self._distance(frame.mouse_x))))
+            self._move_cursor(frame.mouse_x)
+            self._cursor_drag = True
             self._stage_tab = False
             return
 
@@ -631,6 +675,20 @@ class StageEditorScene(Scene):
                     self._add()
                 self._palette_drag = None
             return
+        if self._pan_drag is not None:
+            start_x, start_offset = self._pan_drag
+            if frame.middle_held or frame.middle_released:
+                self._offset = start_offset - (frame.mouse_x - start_x) / PLOT.w * self._span
+                self._clamp_view()
+            if frame.middle_released or not frame.middle_held:
+                self._pan_drag = None
+            return
+        if self._cursor_drag:
+            if frame.mouse_held or frame.mouse_released:
+                self._move_cursor(frame.mouse_x)
+            if frame.mouse_released or not frame.mouse_held:
+                self._cursor_drag = False
+            return
         if self._scroll_drag:
             if frame.mouse_held or frame.mouse_released:
                 self._scroll_to_mouse(frame.mouse_x)
@@ -682,12 +740,18 @@ class StageEditorScene(Scene):
                     self._zoom(0.8 ** frame.mouse_wheel, self._distance(frame.mouse_x))
             return
 
+        if frame.middle_pressed and PLOT.contains(*self._mouse):
+            self._pan_drag = (frame.mouse_x, self._offset)
+            return
+
         if frame.mouse_pressed:
             for button in self._buttons():
                 if button.enabled and button.rect.contains(*self._mouse):
                     button.action()
                     return
             if SCROLLBAR.contains(*self._mouse):
+                left, width, _ = self._scroll_thumb()
+                self._scroll_grab = frame.mouse_x - left if left <= frame.mouse_x <= left + width else width / 2
                 self._scroll_drag = True
                 self._scroll_to_mouse(frame.mouse_x)
             elif PLOT.contains(*self._mouse):
@@ -777,7 +841,11 @@ class StageEditorScene(Scene):
                 color = 8 if item.gimmick_id in errors else 5
                 pyxel.rect(begin, y + 8, max(1, x - begin), 6, color)
                 width = timing.max_radius - timing.min_radius
-                if width > 0:
+                if item.gimmick_id in errors:
+                    pass  # エラー帯を緑で上書きしない。
+                elif item.input_pattern is InputPattern.RAPID_PRESS:
+                    pyxel.rect(begin, y + 8, max(1, x - begin), 6, 11)
+                elif width > 0:
                     low = max(0, (timing.target_radius - timing.tolerance - timing.min_radius) / width)
                     high = min(1, (timing.target_radius + timing.tolerance - timing.min_radius) / width)
                     hit_start = self._screen_x(item.distance - timing.approach_distance * high)
@@ -786,6 +854,8 @@ class StageEditorScene(Scene):
                         pyxel.rect(hit_start, y + 8, max(1, hit_end - hit_start), 6, 11)
                 pyxel.rect(x - 4, y + 6, 9, 10, KIND_COLORS[index])
                 pyxel.rectb(x - 5, y + 5, 11, 12, 10 if item.gimmick_id in doc.selection else 8 if item.gimmick_id in errors else 7)
+                tag = PATTERN_LABELS[item.input_pattern][0]
+                pyxel.text(x - 2, y + 8, tag, 0)
                 if item.gimmick_id in doc.selection:
                     pyxel.text(x - 9, y, f"{item.distance:g}", 10)
         pyxel.line(self._screen_x(self._cursor), PLOT.y + 3, self._screen_x(self._cursor), PLOT.y + PLOT.h - 1, 10)
@@ -795,13 +865,11 @@ class StageEditorScene(Scene):
             pyxel.rect(11, y + 1, 51, 16, 5 if self._kind is kind else 1)
             pyxel.rect(13, y + 5, 4, 7, KIND_COLORS[index])
             pyxel.text(21, y + 6, kind.value[:10], 10 if self._kind is kind else 7)
-        pyxel.text(11, 265, f"Cursor {self._cursor:g} | Gray: range Green: hit Red: error", 6)
-        goal = max(10.0, min(MAX_DISTANCE, doc.stage.goal_distance))
-        thumb_width = max(5, SCROLLBAR.w * self._span / goal)
-        left = SCROLLBAR.x + (SCROLLBAR.w - thumb_width) * self._offset / max(1, goal - self._span)
+        pyxel.text(11, 265, f"Cursor {self._cursor:g} | T/H/R  Gray: range Green: hit", 6)
+        left, thumb_width, _ = self._scroll_thumb()
         pyxel.rect(SCROLLBAR.x, SCROLLBAR.y, SCROLLBAR.w, SCROLLBAR.h, 0)
         pyxel.rectb(SCROLLBAR.x, SCROLLBAR.y, SCROLLBAR.w, SCROLLBAR.h, 5)
-        pyxel.rect(left, SCROLLBAR.y + 1, thumb_width, SCROLLBAR.h - 2, 6)
+        pyxel.rect(left, SCROLLBAR.y + 1, thumb_width, SCROLLBAR.h - 2, 10 if self._scroll_drag else 6)
 
     def _draw_inspector(self) -> None:
         """選択中のステージ・ギミックの編集欄を描画する。"""
@@ -819,14 +887,13 @@ class StageEditorScene(Scene):
             return
         else:
             pyxel.text(359, 64, "Type", 6)
-            pyxel.text(359, 79, f"Single press / {len(doc.selected)} selected", 6)
             if len(doc.selected) > 1:
-                pyxel.text(359, 250, "Applies to all selected", 10)
+                pyxel.text(359, 264, "Applies to all selected", 10)
             else:
-                pyxel.text(359, 250, short(doc.selected[0].gimmick_id, 32), 6)
+                pyxel.text(359, 264, short(doc.selected[0].gimmick_id, 32), 6)
 
         for i, (label, _value, _step, _low, _high, _setter) in enumerate(self._field_rows()):
-            pyxel.text(359, 97 + 17 * i, label, 6)
+            pyxel.text(359, 97 + (17 if self._stage_tab else 15) * i, label, 6)
 
     def _draw_dialog(self) -> None:
         """クリック・入力対象を中央モーダルに限定して描画する。"""

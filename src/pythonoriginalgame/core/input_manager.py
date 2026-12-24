@@ -23,6 +23,9 @@ class InputFrame:
     mouse_pressed: bool = False
     mouse_held: bool = False
     mouse_released: bool = False
+    middle_pressed: bool = False
+    middle_held: bool = False
+    middle_released: bool = False
     mouse_wheel: int = 0
     ctrl: bool = False
     shift: bool = False
@@ -65,6 +68,9 @@ class InputManager:
             mouse_pressed=pyxel.btnp(pyxel.MOUSE_BUTTON_LEFT),
             mouse_held=pyxel.btn(pyxel.MOUSE_BUTTON_LEFT),
             mouse_released=pyxel.btnr(pyxel.MOUSE_BUTTON_LEFT),
+            middle_pressed=pyxel.btnp(pyxel.MOUSE_BUTTON_MIDDLE),
+            middle_held=pyxel.btn(pyxel.MOUSE_BUTTON_MIDDLE),
+            middle_released=pyxel.btnr(pyxel.MOUSE_BUTTON_MIDDLE),
             mouse_wheel=pyxel.mouse_wheel,
             ctrl=pyxel.btn(pyxel.KEY_CTRL),
             shift=pyxel.btn(pyxel.KEY_SHIFT),
