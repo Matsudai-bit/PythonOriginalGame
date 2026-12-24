@@ -5,7 +5,7 @@ from dataclasses import replace
 from ..config import DELTA_TIME, FPS, TIMING
 from ..core.input_manager import InputFrame
 from ..data.game_result import GameResult
-from ..data.obstacle_data import ObstacleData
+from ..data.obstacle_data import InputPattern, ObstacleData
 from ..data.stage_data import StageData
 from ..gameplay.game_session import GameSession, GameState
 
@@ -36,6 +36,33 @@ def make_test_session(stage: StageData, gimmick: ObstacleData | None = None,
     return GameSession(test, start_distance=start, start_speed=speed)
 
 
+class AutoInputDriver:
+    """成功を狙う実入力相当の押下・保持・解放を自動生成する。"""
+
+    def __init__(self) -> None:
+        """Spaceの物理的な保持フラグを初期化する。"""
+        self._held = False
+
+    def capture(self, session: GameSession) -> InputFrame:
+        """現在の受付状態に合わせた1フレームの入力を返す。"""
+        timing = session.timing
+        pattern = timing.input_pattern
+        progress = timing.progress
+        if self._held:
+            # HOLDは必要時間を満たすまで保持し、目標円に入ったら離す。
+            if pattern is InputPattern.HOLD and progress.started:
+                if not (timing.in_target and progress.held_seconds + 1e-9 >= progress.required_seconds):
+                    return InputFrame(action_held=True)
+            self._held = False
+            return InputFrame(action_released=True)
+
+        # RAPIDは1フレーム押下、1フレーム解放を繰り返す。
+        should_press = (pattern is InputPattern.HOLD or pattern is InputPattern.RAPID_PRESS
+                        or (pattern is InputPattern.SINGLE_PRESS and timing.in_target))
+        self._held = should_press
+        return InputFrame(action_pressed=should_press, action_held=should_press)
+
+
 class Simulation:
     """成功範囲内で自動入力する試行と無入力の試行を少しずつ実行する。"""
 
@@ -46,6 +73,7 @@ class Simulation:
             make_test_session(stage),
         )
         self.frames = 0
+        self._driver = AutoInputDriver()
         for session in self.sessions:
             session.update(InputFrame(action_pressed=True), DELTA_TIME)
 
@@ -60,9 +88,8 @@ class Simulation:
             if self.done:
                 return
             for index, session in enumerate(self.sessions):
-                timing = session.timing
-                can_hit = timing.active and abs(timing.radius - timing.parameters.target_radius) <= timing.parameters.tolerance
-                session.update(InputFrame(action_pressed=index == 0 and can_hit), DELTA_TIME)
+                frame = self._driver.capture(session) if index == 0 else InputFrame()
+                session.update(frame, DELTA_TIME)
             self.frames += 1
 
     @property

@@ -10,6 +10,12 @@ class SceneManager:
     def __init__(self) -> None:
         self._current: Scene | None = None  # 現在のシーン
         self._pending: Scene | None = None  # 次のシーン
+        self._revision = 0
+
+    @property
+    def revision(self) -> int:
+        """画面が切り替わった回数を返す。遷移演出のイベントとして使う。"""
+        return self._revision
 
     def request(self, scene: Scene) -> None:
         """次のシーンを予約する。現在の Update 中には切り替えない。"""
@@ -37,6 +43,7 @@ class SceneManager:
                 self._current.on_exit()
             self._current = next_scene
             self._current.on_enter()
+            self._revision += 1
 
     def draw(self) -> None:
         """現在のシーンだけを描画する。"""

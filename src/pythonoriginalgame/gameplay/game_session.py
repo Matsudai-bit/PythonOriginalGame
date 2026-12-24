@@ -53,6 +53,11 @@ class GameSession:
         self._last_timing_result = TimingResult.PENDING
 
     @property
+    def launch_speed(self) -> float:
+        """発射前に表示する初速。テスト時の上書きも反映する。"""
+        return self._flight.parameters.initial_speed if self._start_speed is None else self._start_speed
+
+    @property
     def stage(self) -> StageManager:
         """ステージ情報を参照する。"""
         return self._stage
@@ -105,7 +110,7 @@ class GameSession:
             return  # 発射の Space をタイミング入力として扱わない。
 
         # 前回の draw に表示された半径と同じ値で判定してから移動する。
-        self._process_timing(input_frame)
+        self._process_timing(input_frame, delta_time)
         self._flight.update(delta_time)
         self._advance_obstacles()
 
@@ -115,22 +120,31 @@ class GameSession:
         elif self._flight.stopped:
             self._finish(False)
 
-    def _process_timing(self, input_frame: InputFrame) -> None:
+    def _process_timing(self, input_frame: InputFrame, delta_time: float) -> None:
         """受付中の障害物を一度だけ判定する。"""
         obstacle = self._obstacles.current
         if obstacle is None or not self._timing.active:
             return
 
         remaining = obstacle.data.distance - self._flight.distance
-        result = self._timing.evaluate(input_frame, remaining)
+        result = self._timing.evaluate(input_frame, remaining, delta_time)
         if result is TimingResult.PENDING:
             return
 
+        self._resolve_timing(result)
+
+    def _resolve_timing(self, result: TimingResult) -> None:
+        """成功・入力ミス・通過ミスの確定を一箇所に集約し、速度を一度だけ変更する。"""
+        obstacle = self._obstacles.current
+        if obstacle is None or result is TimingResult.PENDING:
+            return
         success = result is TimingResult.SUCCESS
         self._obstacles.resolve_current(success)
         self._last_timing_result = result
         if success:
             self._flight.boost(obstacle.data.boost_speed)
+        else:
+            self._flight.penalize(obstacle.data.miss_penalty)
 
     def _advance_obstacles(self) -> None:
         """移動後の距離を使って通過判定と次の入力受付開始を行う。"""
@@ -140,8 +154,7 @@ class GameSession:
                 # キー入力なしで通過した場合は失敗。大きな dt でも処理する。
                 if self._timing.active:
                     self._timing.evaluate(InputFrame(), remaining)
-                self._obstacles.resolve_current(False)
-                self._last_timing_result = TimingResult.FAILURE
+                self._resolve_timing(TimingResult.FAILURE)
                 continue
 
             # 次のギミック固有の受付距離を使う（前の受付設定を流用しない）。
@@ -149,7 +162,8 @@ class GameSession:
             parameters = current.timing or self._default_timing
             if remaining <= parameters.approach_distance:
                 if not self._timing.active:
-                    self._timing.begin(current.input_pattern, parameters)
+                    self._timing.begin(current.input_pattern, parameters,
+                                       hold_seconds=current.hold_seconds, rapid_count=current.rapid_count)
                     self._last_timing_result = TimingResult.PENDING
                 self._timing.update_radius(remaining)
             break

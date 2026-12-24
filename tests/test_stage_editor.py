@@ -7,7 +7,7 @@ import unittest
 
 from pythonoriginalgame.config import DELTA_TIME, TIMING
 from pythonoriginalgame.core.input_manager import InputFrame
-from pythonoriginalgame.data.obstacle_data import ObstacleData, ObstacleType
+from pythonoriginalgame.data.obstacle_data import InputPattern, ObstacleData, ObstacleType
 from pythonoriginalgame.data.stage_data import StageData
 from pythonoriginalgame.data.stage_json import stage_from_json, stage_to_json
 from pythonoriginalgame.data.stage_repository import StageRepository
@@ -32,6 +32,28 @@ class StageJsonTest(unittest.TestCase):
     def test_round_trip(self) -> None:
         """変換往復でギミックIDと個別パラメータが維持される。"""
         self.assertEqual(stage_from_json(stage_to_json(BASE)), BASE)
+
+    def test_pattern_json_compatibility(self) -> None:
+        """旧JSONの既定値と、新しいHOLD/RAPIDパラメータ保存を検証する。"""
+        data = stage_to_json(BASE)
+        first = data["gimmicks"][0]
+        for key in ("hold_seconds", "rapid_count", "miss_penalty"):
+            del first[key]
+        self.assertEqual(stage_from_json(data), BASE)
+        first.update(input_pattern="HOLD", hold_seconds=0.35, rapid_count=7, miss_penalty=15)
+        stage = stage_from_json(data)
+        self.assertIs(stage.obstacles[0].input_pattern, InputPattern.HOLD)
+        self.assertEqual(stage.obstacles[0].hold_seconds, 0.35)
+        self.assertEqual(stage_from_json(stage_to_json(stage)), stage)
+        first["rapid_count"] = 2.5
+        with self.assertRaises(ValueError):
+            stage_from_json(data)
+
+    def test_pattern_parameter_validation(self) -> None:
+        """値域外の設定を公開・テスト前に拒否する。"""
+        invalid = replace(BASE.obstacles[0], input_pattern=InputPattern.RAPID_PRESS, rapid_count=0)
+        stage = replace(BASE, obstacles=(invalid, *BASE.obstacles[1:]))
+        self.assertTrue(validate_stage(stage))
 
     def test_draft_publish_and_backup(self) -> None:
         """下書きの変更が公開版に影響せず、公開後に反映される。"""
@@ -151,6 +173,23 @@ class RuntimeStageTest(unittest.TestCase):
             session.update(InputFrame(), DELTA_TIME)
         else:
             self.fail("Gimmick test never reached the timing window")
+
+    def test_mixed_input_simulation(self) -> None:
+        """配布予定のStage 2で単押し・長押し・連打を全て自動検証する。"""
+        path = Path(__file__).resolve().parents[1] / "assets/stages"
+        stage = StageRepository(path).game_stages()[1]
+        self.assertFalse(stage.playable)
+        self.assertEqual({o.input_pattern for o in stage.obstacles}, set(InputPattern))
+        self.assertFalse(validate_stage(stage))
+        trial = Simulation(stage)
+        while not trial.done:
+            trial.update()
+        perfect, missed = trial.results
+        self.assertIsNotNone(perfect)
+        self.assertTrue(perfect.cleared)
+        self.assertEqual(perfect.destroyed_count, 4)
+        self.assertIsNotNone(missed)
+        self.assertFalse(missed.cleared)
 
     def test_simulation(self) -> None:
         """全成功を狙う試行はStage 1をクリアし、無入力は失敗する。"""

@@ -1,17 +1,86 @@
 {
   "version": 1,
   "stage_id": 2,
-  "name": "Stage 2",
+  "name": "Input Practice",
   "goal_distance": 800,
   "playable": false,
   "bgm": "STAGE_02",
   "flight": {
-    "initial_speed": 100.0,
-    "deceleration": 24.0,
-    "minimum_speed": 8.0,
-    "maximum_speed": 180.0,
-    "boost_speed": 70.0,
-    "distance_per_day": 20.0
+    "initial_speed": 100,
+    "deceleration": 24,
+    "minimum_speed": 8,
+    "maximum_speed": 180,
+    "boost_speed": 70,
+    "distance_per_day": 20
   },
-  "gimmicks": []
+  "gimmicks": [
+    {
+      "id": "gimmick_001",
+      "type": "SUPERVISOR_REVIEW",
+      "distance": 130,
+      "input_pattern": "SINGLE_PRESS",
+      "boost_speed": 70,
+      "miss_penalty": 20,
+      "hold_seconds": 0.2,
+      "rapid_count": 4,
+      "timing": {
+        "approach_distance": 100,
+        "min_radius": 5,
+        "max_radius": 35,
+        "target_radius": 13,
+        "tolerance": 3.5
+      }
+    },
+    {
+      "id": "gimmick_002",
+      "type": "REGULAR_MEETING",
+      "distance": 300,
+      "input_pattern": "HOLD",
+      "boost_speed": 70,
+      "miss_penalty": 20,
+      "hold_seconds": 0.2,
+      "rapid_count": 4,
+      "timing": {
+        "approach_distance": 145,
+        "min_radius": 5,
+        "max_radius": 35,
+        "target_radius": 13,
+        "tolerance": 3.5
+      }
+    },
+    {
+      "id": "gimmick_003",
+      "type": "SPECIFICATION",
+      "distance": 490,
+      "input_pattern": "RAPID_PRESS",
+      "boost_speed": 70,
+      "miss_penalty": 20,
+      "hold_seconds": 0.2,
+      "rapid_count": 4,
+      "timing": {
+        "approach_distance": 140,
+        "min_radius": 5,
+        "max_radius": 35,
+        "target_radius": 13,
+        "tolerance": 3.5
+      }
+    },
+    {
+      "id": "gimmick_004",
+      "type": "FEEDBACK",
+      "distance": 660,
+      "input_pattern": "HOLD",
+      "boost_speed": 70,
+      "miss_penalty": 20,
+      "hold_seconds": 0.2,
+      "rapid_count": 4,
+      "timing": {
+        "approach_distance": 145,
+        "min_radius": 5,
+        "max_radius": 35,
+        "target_radius": 13,
+        "tolerance": 3.5
+      }
+    }
+  ]
 }

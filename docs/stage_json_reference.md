@@ -7,7 +7,7 @@
 ```text
 assets/stages/
   stage_01.json            # 既存Stage 1（公開済み）
-  stage_02.json            # Stage 2の未公開テンプレート
+  stage_02.json            # Stage 2の未公開入力練習サンプル
   stage_03.json            # Stage 3の未公開テンプレート
 runtime_data/stages/
   stage_01.json            # エディタで保存した下書き
@@ -49,6 +49,9 @@ runtime_data/stages/
       "distance": 130,
       "input_pattern": "SINGLE_PRESS",
       "boost_speed": 70,
+      "miss_penalty": 20,
+      "hold_seconds": 0.2,
+      "rapid_count": 4,
       "timing": {
         "approach_distance": 100,
         "min_radius": 5,
@@ -98,8 +101,11 @@ runtime_data/stages/
 | id | string | 必須。ステージ内で一意の編集用ID |
 | type | string | SUPERVISOR_REVIEW / REGULAR_MEETING / SPECIFICATION / FEEDBACK |
 | distance | number | 発射点からの距離。0より大きくゴールより小さい |
-| input_pattern | string | SINGLE_PRESS（既定）、HOLD / RAPID_PRESSは将来用 |
+| input_pattern | string | SINGLE_PRESS（既定） / HOLD / RAPID_PRESS |
 | boost_speed | number | 個別の成功加速量。省略時flight.boost_speed |
+| miss_penalty | number | 失敗時の速度減少量。0〜2000、既定20 |
+| hold_seconds | number | HOLDの最低保持秒数。0.05〜10、既定0.2 |
+| rapid_count | int | RAPIDの必要押下回数。1〜120、既定4 |
 | timing | object | 判定設定。省略項目はconfig.pyのTIMING |
 
 各ギミックの判定設定は次の値を持つ。
@@ -112,12 +118,12 @@ runtime_data/stages/
 | target_radius | 成功の目標半径（px） | 13 |
 | tolerance | 誤差許容（px） | 3.5 |
 
-approach_distanceは1〜100000。半径は1〜50で、min < target < max。toleranceは0.1〜(max-min)。長押し・連打のenumは保持できるが、未実装のため公開・テスト時に検証エラーを表示する。
+approach_distanceは1〜100000。半径は1〜50で、min < target < max。toleranceは0.1〜(max-min)。TAP/HOLDで円を使い、RAPIDでは受付距離を判定に使用する。半径設定は他モードへの切替用に保持される。追加キーは省略可能で旧version 1のJSONも読み込める。次回保存時に値が明示される。
 
 ## 検証の考え方
 
 1. **JSON構造の検証**：型、バージョン、列挙値、ID、非有限数、サイズ。
-2. **ゲーム実行条件の検証**：飛行速度、範囲、個別判定、重複、未実装の入力方式。
+2. **ゲーム実行条件の検証**：飛行速度、範囲、個別判定、重複、入力方式ごとのパラメータ。
 
 配置が未完成の下書きは1を満たせば保存できる。全体テスト・公開には2も必要。単体テストでは選択ギミックだけを持つ一時ステージを2で検証する。
 
