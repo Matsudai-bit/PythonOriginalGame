@@ -23,7 +23,8 @@ PythonOriginalGame/
 │   │   ├── resources/        # スプライト定義
 │   │   ├── effects/          # パーティクル
 │   │   └── settings/         # 設定保存と反映
-│   ├── scenes/                # タイトル、選択、ゲーム、リザルト、設定、ポーズ
+│   ├── editor/                # 編集モデル、GUI部品、テスト・シミュレーション
+│   ├── scenes/                # タイトル、選択、ゲーム、リザルト、設定、ポーズ、エディタ
 │   ├── data/                  # 変更しない設定・結果データ
 │   ├── gameplay/              # ゲームロジック（Pyxel非依存）
 │   │   ├── game_session.py
@@ -88,7 +89,7 @@ flowchart TD
 
 - App がシーンの生成と依存関係の接続を担当する。シーン同士は直接 import しない。
 - GameSession はプレイ中の処理順序だけを調整し、各コンポーネントが固有のルールを実行する。
-- Pyxelの関数は App・core・scenes に限定。GameSession以下のゲームロジックは描画なしでテストできる。
+- Pyxelの関数は App・core・scenes・editor/gui に限定。GameSession以下のゲームロジックは描画なしでテストできる。
 - APIクライアントとAPIサーバーはHTTPでのみ接続。クライアントはサーバーの内部DBへ直接触れない。
 
 ## クラス責務
@@ -199,3 +200,11 @@ GameSession は別の状態（READY / FLYING / FINISHED）を管理する。READ
 - [画像](resource_reference.md)
 - [設定](settings_reference.md)
 - [演出](effect_reference.md)
+
+## ステージ制作・JSON化（追加実装）
+
+本編のステージ一覧は `StageRepository.game_stages()` を使用し、assets/stagesの公開JSONを読み込む。エディタは下書きディレクトリを優先する。全体の飛行パラメータと個別ギミックの加速・判定設定は、GameSessionで実際に適用する。StageData / ObstacleDataの不変性は維持し、編集時は新しいデータへ置き換える。
+
+- [エディタ操作マニュアル](stage_editor_reference.md)
+- [JSON仕様](stage_json_reference.md)
+- [クラス設計とシーン遷移](stage_editor_architecture.md)

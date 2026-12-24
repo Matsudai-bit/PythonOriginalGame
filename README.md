@@ -4,7 +4,7 @@
 
 Python 3.14 / Pyxel で制作する、ゲーム開発を題材としたタイミングアクション。納期を発射し、期限や会議などの障害物を破壊しながら、飛距離に応じて納期を延長する。
 
-このプロジェクトは授業課題用のゲーム開発基盤。Stage 1 のプレイ、スコアAPI、オリジナルドット絵・サウンド・演出、設定画面を実装済み。Stage 2・3のゲーム内容と追加入力パターンは今後制作する。
+このプロジェクトは授業課題用のゲーム開発基盤。Stage 1 のプレイ、スコアAPI、オリジナルドット絵・サウンド・演出、設定画面、マウスGUIのステージエディタを実装済み。Stage 2・3は未公開のテンプレートから制作できる。追加入力パターンは今後制作する。
 
 ## 1. 開発環境・起動
 
@@ -46,10 +46,10 @@ uv run --locked uvicorn pythonoriginalgame.score_api.main:app --host 127.0.0.1 -
 
 | 場面 | キー | 動作 |
 |---|---|---|
-| タイトル | ↑↓ / W,S | START / SETTINGS / EXIT 選択 |
+| タイトル | ↑↓ / W,S | START / SETTINGS / STAGE EDITOR / EXIT 選択 |
 | メニュー共通 | Space | 決定 |
 | ステージ選択 | ←→ / A,D | ステージ選択 |
-| ステージ選択 | Space | 開始（Stage 1のみ） |
+| ステージ選択 | Space | 公開済みステージを開始 |
 | インゲーム | Space | 発射 / タイミング入力 |
 | インゲーム | Esc | ポーズ |
 | インゲーム | F3 | デバッグ情報 |
@@ -60,9 +60,30 @@ uv run --locked uvicorn pythonoriginalgame.score_api.main:app --host 127.0.0.1 -
 | 設定 | Space | フルスクリーン切替・リセット・Back |
 | 設定 | Esc | 呼出元に戻る |
 | リザルト | Space / Esc | ステージ選択 / タイトル |
-| 全体 | Q | 終了 |
+| 通常画面 | Q | 終了 |
+| エディタ | マウス / Esc | 制作操作 / タイトルへ戻る |
 
 固定円に動く円が重なり、緑色になったときにSpaceを押す。押しっぱなしは単押しを繰り返さない。
+
+## ステージエディタ（STAGE EDITOR）
+
+タイトルで **STAGE EDITOR** を選択する。512×288の専用GUIを表示し、マウスでギミックを配置・編集できる。
+
+![ステージエディタ](docs/images/stage_editor.png)
+
+1. STAGESからStage 1〜3を選ぶか、NEW / COPYで制作を開始。
+2. タイムラインの種類別レーンをクリックし、+ADDでギミックを配置。またはレーン名から直接ドラッグ＆ドロップ。
+3. マーカーをドラッグし、INSPECTORで距離・加速量・判定半径・許容誤差などを調整。
+4. FULL TEST（全体）/ ONE TEST（選択ギミック）/ SIMULATE（自動実行）で確認。
+5. SAVEで下書き、PUBLISHで公開ステージへ反映。通常のSTARTから公開ステージをプレイできる。
+
+Undo/Redo、複数選択、複製、スナップ、ズーム、スクロール、3種類のプリセット、配置検証、未保存確認、1世代バックアップを搭載。テストプレイでスコアは登録しない。
+
+- 公開ステージ: `assets/stages/stage_XX.json`（Git管理対象）
+- 下書き・バックアップ: `runtime_data/stages/`（Git管理外）
+- [エディタ操作マニュアル](docs/stage_editor_reference.md)
+- [ステージJSON仕様書](docs/stage_json_reference.md)
+- [ステージエディタ実装設計](docs/stage_editor_architecture.md)
 
 ## 3. 実装済みのリソース
 
@@ -169,7 +190,10 @@ pyxel.blt(20, 40, 0, 0, 0, 36, 22, 0)
 | core/audio/audio_manager.py | 再生・停止・音量、チャンネル管理 |
 | core/settings/ | 設定データ・保存・反映 |
 | core/effects/effect_manager.py | パーティクルと演出 |
-| data/stage_data.py | ステージ・障害物配置 |
+| assets/stages/*.json（リポジトリ直下） | 公開ステージの配置とパラメータ |
+| data/stage_data.py / obstacle_data.py | ステージ・ギミックのデータ型 |
+| data/stage_repository.py / stage_json.py | JSON読み込み・下書き・公開 |
+| editor/ / scenes/stage_editor_scene.py | 編集モデル・GUI・テスト実行 |
 | gameplay/timing/timing_pattern.py | 単押し、今後の長押し・連打 |
 | scenes/ | UI、描画、シーン単位の処理 |
 | score_api/ | API、DB |
@@ -180,19 +204,24 @@ pyxel.blt(20, 40, 0, 0, 0, 36, 22, 0)
 - 長押し・連打入力パターン（企画書の詳細ルール決定後）
 - 実プレイでの判定・音量・演出・難易度の調整
 
-従来のStage 1の飛行・判定・スコアロジックは維持している。
+Stage 1の初期設定は従来の値を維持している。ステージとギミックのパラメータはJSONから変更できる。
 
 ## 9. テスト
 
 ```powershell
 uv run --locked python -m unittest discover -s tests -v
 uv run --locked python tests/smoke_pyxel.py
+uv run --locked python tests/smoke_stage_editor.py
 uv run --locked python -m compileall -q src tests tools
 ```
 
-ゲームロジック・シーン・HTTP・設定保存・音量/優先度・実Pyxelのヘッドレス描画（クリア/オーバー含む）を確認する。実機のウィンドウ・フルスクリーン・音の聴感はWindows環境で確認してほしい。
+ゲームロジック・シーン・HTTP・設定保存・音量/優先度・実Pyxelのヘッドレス描画（クリア/オーバー含む）・ステージエディタの操作・JSON保存・テスト復帰を確認する。実機のウィンドウ・フルスクリーン・音の聴感はWindows環境で確認してほしい。
 
 ## 10. 解説資料
+
+- **[ステージエディタ操作マニュアル](docs/stage_editor_reference.md)**
+- [ステージJSON仕様](docs/stage_json_reference.md)
+- [ステージエディタ実装設計](docs/stage_editor_architecture.md)
 
 - **[音声リファレンス（効果音・BGM）](docs/audio_reference.md)**
 - **[画像リファレンス（テクスチャ・Pyxel Editor）](docs/resource_reference.md)**

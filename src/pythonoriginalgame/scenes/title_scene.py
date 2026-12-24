@@ -17,8 +17,9 @@ class TitleScene(Scene):
     """タイトルメニュー。"""
 
     def __init__(self, on_start: Callable[[], None], on_settings: Callable[[], None],
-                 audio: AudioManager, resources: ResourceManager) -> None:
-        self._actions = (on_start, on_settings, pyxel.quit)
+                 audio: AudioManager, resources: ResourceManager,
+                 on_editor: Callable[[], None]) -> None:
+        self._actions = (on_start, on_settings, on_editor, pyxel.quit)
         self._audio = audio
         self._resources = resources
         self._cursor = 0
@@ -44,8 +45,8 @@ class TitleScene(Scene):
         draw_panel(44, 9, 168, 47)
         self._resources.draw_sprite(SpriteId.LOGO, 57, 13)
         self._resources.center_text(40, "納期を吹き飛ばせ！", 10, fallback="SEND DEADLINE FLYING!")
-        for index, label in enumerate(("START", "SETTINGS", "EXIT")):
-            draw_button(self._resources, 78, 64 + index * 19, label, self._cursor == index)
+        for index, label in enumerate(("START", "SETTINGS", "STAGE EDITOR", "EXIT")):
+            draw_button(self._resources, 78, 58 + index * 17, label, self._cursor == index)
         self._resources.draw_sprite(SpriteId.DEADLINE, 32, 69)
         self._resources.draw_sprite(SpriteId.KEY_ARROW, 49, 126)
         self._resources.draw_sprite(SpriteId.KEY_SPACE, 164, 126)

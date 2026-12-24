@@ -5,7 +5,7 @@ Pyxel が管理するループ・入力・画像バンクを理解できれば�
 ## 1. Pyxel 起動と更新
 
 ```python
-pyxel.init(256, 144, title="NokiExtender", fps=60, quit_key=pyxel.KEY_Q)
+pyxel.init(256, 144, title="NokiExtender", fps=60, quit_key=pyxel.KEY_NONE)
 pyxel.run(self.update, self.draw)
 ```
 
@@ -13,7 +13,7 @@ pyxel.run(self.update, self.draw)
 - `run(update, draw)` に関数の参照を渡すと、Pyxelが更新と描画を呼ぶ。括弧を付けた `self.update()` はその場で実行してしまうため渡さない。
 - C++での `while (running)` や Unityの `Update()` に相当するループを自前で作る必要がない。
 - 本作は固定60FPSを想定し、1フレームを `1 / FPS` 秒とする。処理落ち時の実時間補正は行わない。授業課題向けの決定的な簡易実装。
-- `quit_key` を Q にすることで、Esc をシーン戻り操作に利用できる。
+- `quit_key=KEY_NONE` でPyxel標準の終了キーを無効にし、App側でQを扱う。エディタの未保存確認や文字入力を妨げない。Escは戻り操作。
 
 ## 2. 入力
 

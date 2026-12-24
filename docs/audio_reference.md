@@ -76,7 +76,7 @@ if input_frame.action_pressed:
 | GAME_CLEAR | 6 | 18,19,20 | × | クリアジングル |
 | GAME_OVER | 7 | 21,22,23 | × | オーバージングル |
 
-`STAGE_BGM` はステージID→BgmIdの対応表。現在はStage 1のみプレイできる。ResultSceneはジングルが終了したかを `AudioManager.bgm_playing` で確認し、RESULTへ切り替える。
+`STAGE_BGM` はステージID→BgmIdの対応表。初期状態はStage 1のみ公開済み。ステージエディタのSTAGE Inspectorで既存3曲を割り当て、ステージの公開後に本編で使用できる。ResultSceneはジングルが終了したかを `AudioManager.bgm_playing` で確認し、RESULTへ切り替える。
 
 ## 4. SE一覧
 

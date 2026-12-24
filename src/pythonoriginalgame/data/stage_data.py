@@ -1,35 +1,29 @@
-"""ステージの設定値と検証用ステージを定義する。"""
+"""JSONから読み込む不変のステージ定義。実行時の状態は含めない。"""
 
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 
-from .obstacle_data import ObstacleData, ObstacleType
+from ..config import FlightParameters
+from .obstacle_data import ObstacleData
 
 
 @dataclass(frozen=True)
 class StageData:
-    """ステージ名、ゴール距離、障害物配置を保持する読み取り専用データ。"""
+    """ステージ全体の設定。
+
+    Attributes:
+        stage_id: ランキングとJSONを識別する正のID。
+        name: 表示名。
+        goal_distance: 発射地点からのゴール距離。
+        obstacles: 個々のギミックの不変データ。
+        playable: 本編で開始可能か。
+        flight: ステージ固有の飛行パラメータ。
+        bgm: BgmIdの名前。空文字はステージ既定曲。
+    """
 
     stage_id: int
     name: str
     goal_distance: float
     obstacles: tuple[ObstacleData, ...] = ()
     playable: bool = True
-
-
-# Stage 1 は操作とバランスを検証するための仮ステージ。
-# 障害物は距離の昇順。判定受付範囲が重ならないように配置している。
-STAGES = (
-    StageData(
-        stage_id=1,
-        name="Development",
-        goal_distance=720.0,
-        obstacles=(
-            ObstacleData(ObstacleType.SUPERVISOR_REVIEW, 130.0),
-            ObstacleData(ObstacleType.REGULAR_MEETING, 270.0),
-            ObstacleData(ObstacleType.SPECIFICATION, 420.0),
-            ObstacleData(ObstacleType.FEEDBACK, 570.0),
-        ),
-    ),
-    StageData(2, "Stage 2", 0.0, playable=False),
-    StageData(3, "Stage 3", 0.0, playable=False),
-)
+    flight: FlightParameters = field(default_factory=FlightParameters)
+    bgm: str = ""

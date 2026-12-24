@@ -8,10 +8,11 @@
 4. F3で障害物までの距離と現在の半径を確認する。
 5. APIを起動し、Swagger UIでPOST/GETを試す。次にゲームを1回終了し、リザルトの記録が保存されるか確認する。
 6. タイトルのSETTINGSとプレイ中のEsc→SETTINGSから設定画面を確認する。倍率変更後の再起動、音量調整、ポーズ中に距離が進まないことを確認する。
+7. STAGE EDITORを開いてマーカーをドラッグし、FULL TESTで未保存データを検証する。
 
 ## 2. 仮パラメータ
 
-`src/pythonoriginalgame/config.py` の設定だけを変更して調整する。コード中の分岐を個別に改変する必要はない。
+初期値は `src/pythonoriginalgame/config.py`。公開ステージの実際の値は `assets/stages/*.json` へ保存される。STAGE EDITORのInspectorから調整する。
 
 | 設定 | 初期値 | 意味 |
 |---|---:|---|
@@ -31,27 +32,19 @@
 
 max_radius > target_radius > min_radius、tolerance > 0、approach_distance > 0、0 < minimum_speed < initial_speed <= maximum_speed となる値で調整すること。
 
-## 3. ステージ2・3の追加
+## 3. ステージの追加
 
-`data/stage_data.py` の STAGES 内にある未実装ステージを変更する。
+STAGE EDITORのNEW / COPY、または既存のStage 2・3テンプレートから制作する。
 
-```python
-StageData(
-    stage_id=2,
-    name="Milestone",
-    goal_distance=800.0,
-    obstacles=(
-        ObstacleData(ObstacleType.SUPERVISOR_REVIEW, 130.0),
-        ObstacleData(ObstacleType.FEEDBACK, 270.0),
-        ObstacleData(ObstacleType.REGULAR_MEETING, 420.0),
-        ObstacleData(ObstacleType.SPECIFICATION, 570.0),
-        ObstacleData(ObstacleType.FEEDBACK, 710.0),
-    ),
-    playable=True,
-)
-```
+1. ステージ全体のInspectorで名前・ゴール・飛行パラメータを調整。
+2. タイムラインでギミックを追加・配置。
+3. ギミック固有の加速や判定パラメータを設定。
+4. FULL TEST / ONE TEST / SIMULATEで検証。
+5. SAVEで下書き、PUBLISHで公開し、本編のステージ選択でプレイする。
 
-ゴールまでの範囲内に配置し、障害物同士の間隔（最初の障害物は発射地点からの距離）を approach_distance 以上にする。複数のタイミング入力を同時に表示する仕様へ変更する場合は ObstacleManager / TimingController の設計変更が必要。
+ゴールまでの範囲内に配置し、障害物同士の間隔を後ろ側の障害物のapproach_distance以上にする。複数の入力受付を同時に表示する仕様へ変更する場合はObstacleManager / TimingControllerの設計変更が必要。
+
+詳しくは[操作マニュアル](stage_editor_reference.md)、[JSON仕様](stage_json_reference.md)を参照。
 
 ## 4. 長押し・連打の追加
 
@@ -62,7 +55,7 @@ StageData(
 3. 1障害物ごとにPatternのインスタンスが生成されるので、押し続けたフレーム数や連打回数はインスタンス変数に保持する。
 4. 判定中は TimingResult.PENDING、成功時は SUCCESS、失敗時は FAILURE を返す。通過時はコントローラー側で失敗と判定する。
 5. `create_pattern()` に InputPattern.HOLD / RAPID_PRESS の生成分岐を追加する。
-6. ステージデータに該当する InputPattern を指定する。未実装を指定した場合はステージ初期化でエラーになる（単押しにすり替えない）。
+6. stage_validation.pyで対応する入力形式を許可し、Inspectorに選択機能を追加する。JSONのinput_patternへ指定する。未実装の入力形式は検証でエラーになる（単押しにすり替えない）。
 7. GameScene._draw_timing() を拡張し、入力パターン種別、長押し/連打の進行度を表示する。必要に応じて読み取り専用のプロパティを TimingController に追加する。
 
 長押しでは `action_pressed / action_held / action_released`、連打では `action_pressed` を利用する。受付開始直後の押し始め条件、必要回数、離すタイミング、許容フレーム数などの詳細仕様は企画書で未決定のため実装していない。
